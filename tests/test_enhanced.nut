@@ -12,6 +12,8 @@ local D = getconsttable().HyperDmg;
 	::HyperBots.Named.clear();
 	::HyperBots.Next = 0;
 	::HyperBots.LabelAt = 0.0;
+	::HyperBots.Quota = 0;
+	::HyperBots.RampAt = 0.0;
 	::HyperSpawn.Pending.clear();
 	::HyperSpawn.Guarded.clear();
 	::HyperFeedback.Dealt.clear();
@@ -95,7 +97,27 @@ Run({
 	bots_fill_quota = function() {
 		::HyperBots.Start();
 		Check("fill mode", ::T.console.find("hl2mp_bot_quota_mode fill") != null);
-		Check("quota", ::T.console.find("hl2mp_bot_quota " + ::HyperBots.Fill) != null);
+		Check("quota starts empty", ::T.console.top() == "hl2mp_bot_quota 0");
+	},
+
+	bots_ramp_one_at_a_time = function() {
+		local human = MakePlayer(1);
+		Tick();
+		Check("first bot", ::HyperBots.Quota == 1);
+		Tick(1.0);
+		Check("not yet", ::HyperBots.Quota == 1);
+		for (local i = 0; i < 20; i++)
+			Tick(::HyperBots.RampEvery);
+		Check("up to the fill", ::HyperBots.Quota == ::HyperBots.Fill);
+		Fire("player_disconnect", { userid = 1 });
+		Check("back to empty when the last human leaves", ::HyperBots.Quota == 0 && ::T.console.top() == "hl2mp_bot_quota 0");
+	},
+
+	bots_wait_for_humans = function() {
+		local bot = MakePlayer(1, 0, 0, 2, true);
+		Tick();
+		Tick(::HyperBots.RampEvery + 1.0);
+		Check("no ramp without humans", ::HyperBots.Quota == 0);
 	},
 
 	bots_labelled_once = function() {
