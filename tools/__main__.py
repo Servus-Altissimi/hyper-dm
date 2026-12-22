@@ -1,0 +1,288 @@
+import argparse
+import os
+import secrets
+import shutil
+import socket
+import statistics
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ADDON = ROOT / "addon"
+RUN = ROOT / "run"
+GAME = Path(os.environ.get("HL2DM", Path.home() / "servers/hl2dm"))
+TARGET = GAME / "hl2mp/custom/hyperdm"
+SQ = os.environ.get("SQ", "sq")
+
+
+def install(_args):
+    if TARGET.exists():
+        shutil.rmtree(TARGET)
+    shutil.copytree(ADDON, TARGET)
+    print(f"installed {TARGET}")
+
+
+def uninstall(_args):
+    if TARGET.exists():
+        shutil.rmtree(TARGET)
+    print(f"removed {TARGET}")
+
+
+def lan_ip():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))
+        return s.getsockname()[0]
+
+
+def command(ip, port, players, game_map, dev, extra=()):
+    cmd = [str(GAME / "srcds_linux64"), "-game", "hl2mp", "-console", "-norestart", "-condebug",
+           "+ip", ip, "-port", str(port), "+maxplayers", str(players),
+           "+exec", "hyperdm_server", *extra,
+           "+rcon_password", password(), "+map", game_map]
+    if dev:
+        cmd.insert(5, "-dev")
+    return cmd
+
+
+def environment():
+    return dict(os.environ, LD_LIBRARY_PATH=f"{GAME / 'bin/linux64'}:{GAME}")
+
+
+def run(args):
+    install(args)
+    ip = args.ip or lan_ip()
+    print(f"server at {ip}:{args.port}", flush=True)
+    cmd = command(ip, args.port, args.players, args.map, args.dev)
+    while True:
+        proc = subprocess.Popen(cmd, env=environment(), cwd=GAME)
+        try:
+            add_bots(args.port, proc, args.bots)
+            code = proc.wait()
+        except KeyboardInterrupt:
+            proc.terminate()
+            proc.wait()
+            return
+        if code == 0:
+            return
+        print(f"server exited with {code}, restarting", flush=True)
+        time.sleep(2)
+
+
+def password():
+    path = RUN / "rcon_password"
+    if not path.exists():
+        RUN.mkdir(exist_ok=True)
+        path.write_text(secrets.token_hex(12))
+        path.chmod(0o600)
+    return path.read_text().strip()
+
+
+def packet(sock, kind, body, ident=1):
+    data = struct.pack("<ii", ident, kind) + body.encode() + b"\0\0"
+    sock.sendall(struct.pack("<i", len(data)) + data)
+
+
+def receive(sock):
+    size = struct.unpack("<i", read(sock, 4))[0]
+    data = read(sock, size)
+    ident, kind = struct.unpack("<ii", data[:8])
+    return ident, kind, data[8:-2].decode(errors="replace")
+
+
+def read(sock, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("server closed the rcon connection")
+        buf += chunk
+    return buf
+
+
+def rcon(port, line):
+    with socket.create_connection((lan_ip(), port), timeout=10) as sock:
+        packet(sock, 3, password())
+        while True:
+            ident, kind, _ = receive(sock)
+            if kind == 2:
+                break
+        if ident == -1:
+            sys.exit("rcon password rejected")
+        packet(sock, 2, line, 2)
+        packet(sock, 0, "", 3)
+        out = []
+        while True:
+            ident, _, body = receive(sock)
+            if ident == 3:
+                return "".join(out)
+            out.append(body)
+
+
+def send(args):
+    print(rcon(args.port, " ".join(args.command)), end="")
+
+
+def smoke(args):
+    log = GAME / "hl2mp/console.log"
+    offset = log.stat().st_size if log.exists() else 0
+    for path in sorted((ROOT / "tests/game").glob("*.nut")):
+        shutil.copy(path, TARGET / "scripts/vscripts" / path.name)
+        rcon(args.port, f"script_execute {path.stem}")
+    time.sleep(2)
+    with open(log, errors="replace") as f:
+        f.seek(offset)
+        lines = [line.rstrip() for line in f if "smoke]" in line]
+    print("\n".join(dict.fromkeys(lines)) if lines else f"no smoke output in {log}")
+
+
+def add_bots(port, proc, count):
+    if count > 0 and ready(port, proc, 90):
+        for _ in range(count):
+            rcon(port, "hl2mp_bot_add")
+
+
+def ready(port, proc, wait):
+    until = time.time() + wait
+    while time.time() < until and proc.poll() is None:
+        try:
+            rcon(port, "echo ready")
+            return True
+        except OSError:
+            time.sleep(1)
+    return False
+
+
+def crashtest(args):
+    if args.port == 27015:
+        sys.exit("crashtest needs a spare port, 27015 is the play server")
+    kill_dir = GAME / "hl2mp/custom/zz_crashtest/scripts/vscripts"
+    kill_dir.mkdir(parents=True, exist_ok=True)
+    (kill_dir / "hyperdm_crashkill.nut").write_text(KILL_SCRIPT)
+    aside = GAME / "hyperdm.crashtest"
+    if aside.exists() and not TARGET.exists():
+        aside.rename(TARGET)
+    if args.stock and TARGET.exists():
+        TARGET.rename(aside)
+    elif not args.stock:
+        install(args)
+    RUN.mkdir(exist_ok=True)
+    results = []
+    try:
+        for i in range(1, args.runs + 1):
+            cmd = command(lan_ip(), args.port, 8, args.map, False)
+            name = "stock" if args.stock else "mod"
+            with open(RUN / f"crashtest_{name}_{i}.log", "w") as out:
+                proc = subprocess.Popen(cmd, env=environment(), cwd=GAME, stdout=out, stderr=subprocess.STDOUT)
+                kills = 0
+                crashed = False
+                misses = 0
+                if not ready(args.port, proc, 90):
+                    print(f"run {i}: server never answered", flush=True)
+                    proc.kill()
+                    proc.wait()
+                    continue
+                add_bots(args.port, proc, 4)
+                time.sleep(10)
+                while kills < args.kills and not crashed:
+                    try:
+                        rcon(args.port, "script_execute hyperdm_crashkill")
+                        kills += 1
+                        misses = 0
+                    except OSError:
+                        misses += 1
+                        if misses >= 3:
+                            crashed = True
+                            break
+                    for _ in range(5):
+                        time.sleep(1)
+                        if proc.poll() is not None:
+                            crashed = True
+                            break
+                state = "hung after" if crashed and proc.poll() is None else ("crashed after" if crashed else "survived")
+                print(f"run {i}: {state} {kills} kills", flush=True)
+                results.append(kills)
+                proc.terminate()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+    finally:
+        if aside.exists():
+            aside.rename(TARGET)
+        shutil.rmtree(GAME / "hl2mp/custom/zz_crashtest")
+    if results:
+        print(f"median {statistics.median(results)} of {sorted(results)}", flush=True)
+
+
+KILL_SCRIPT = """local p = null;
+while ((p = Entities.FindByClassname(p, "player")) != null)
+	if (p.IsAlive()) {
+		p.TakeDamage(500, 0, null);
+		break;
+	}
+"""
+
+
+def test(_args):
+    failed = 0
+    for path in sorted((ADDON / "scripts/vscripts").glob("*.nut")):
+        out = subprocess.run([SQ, "-c", "-o", os.devnull, str(path)], capture_output=True, text=True)
+        if out.returncode != 0 or "error" in (out.stdout + out.stderr).lower():
+            print(f"FAIL {path.name}: {(out.stdout + out.stderr).strip()}")
+            failed += 1
+    for path in (ROOT / "addon").rglob("*"):
+        if path.is_file() and path.suffix in (".nut", ".cfg", ".txt", ".md"):
+            text = path.read_text()
+            if "\u2014" in text or "\u2013" in text:
+                print(f"FAIL {path.name}: em or en dash")
+                failed += 1
+    suites = sorted((ROOT / "tests").glob("test_*.nut"))
+    for suite in suites:
+        out = subprocess.run([SQ, str(suite)], capture_output=True, text=True, cwd=ROOT / "tests")
+        text = out.stdout + out.stderr
+        if out.returncode != 0 or "FAIL" in text or "ERROR" in text:
+            print(f"FAIL {suite.name}:\n{text.strip()}")
+            failed += 1
+        else:
+            print(f"ok   {suite.name}: {text.strip().splitlines()[-1] if text.strip() else ''}")
+    print("all passed" if failed == 0 else f"{failed} failed")
+    sys.exit(1 if failed else 0)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="python3 -m tools")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("install").set_defaults(func=install)
+    sub.add_parser("uninstall").set_defaults(func=uninstall)
+    sub.add_parser("test").set_defaults(func=test)
+    p = sub.add_parser("smoke")
+    p.add_argument("--port", type=int, default=27015)
+    p.set_defaults(func=smoke)
+    p = sub.add_parser("crashtest")
+    p.add_argument("--port", type=int, default=27030)
+    p.add_argument("--map", default="dm_lockdown")
+    p.add_argument("--kills", type=int, default=30)
+    p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--stock", action="store_true")
+    p.set_defaults(func=crashtest)
+    p = sub.add_parser("run")
+    p.add_argument("--map", default="dm_lockdown")
+    p.add_argument("--ip", help="address to bind, the LAN address by default")
+    p.add_argument("--port", type=int, default=27015)
+    p.add_argument("--players", type=int, default=16)
+    p.add_argument("--bots", type=int, default=0)
+    p.add_argument("--dev", action="store_true")
+    p.set_defaults(func=run)
+    p = sub.add_parser("send")
+    p.add_argument("--port", type=int, default=27015)
+    p.add_argument("command", nargs="+")
+    p.set_defaults(func=send)
+    args = parser.parse_args()
+    args.func(args)
+
+
+main()
