@@ -146,7 +146,8 @@ Run({
 		foreach (id, b in ::HyperIce.Blocks)
 			block = b.ent;
 		Check("ahead of the feet", block.origin.x > 0.0);
-		Check("raised by the pitch", block.origin.z > -::HyperIce.Size * 0.5);
+		Check("raised by the pitch", block.origin.z > -::HyperIce.SlabDrop);
+		Check("laid flat", block.kv.angles.x == ::HyperIce.SlabPitch);
 		p.origin = Vector(48, 0, 14);
 		Tick(0.1);
 		Check("path continues as you move", Blocks() == 2);
@@ -158,7 +159,7 @@ Run({
 		local s = ::HyperIce.StateOf(p);
 		for (local i = 0; i <= ::HyperIce.Cap; i++) {
 			s.meter = ::HyperIce.MeterMax;
-			::HyperIce.Place(p, s, Vector(i * 50, 500, 0), 0, ::T.now);
+			::HyperIce.Place(p, s, Vector(i * 50, 500, 0), QAngle(0, 0, 0), ::T.now);
 		}
 		Check("capped", Blocks() == ::HyperIce.Cap && s.blocks.len() == ::HyperIce.Cap);
 		Wait(::HyperIce.Life - ::HyperIce.Melt + 0.1);
@@ -174,7 +175,7 @@ Run({
 	ice_breaks_under_fire = function() {
 		local p = MakePlayer(1);
 		local s = ::HyperIce.StateOf(p);
-		local ent = ::HyperIce.Place(p, s, Vector(100, 0, 0), 0, ::T.now);
+		local ent = ::HyperIce.Place(p, s, Vector(100, 0, 0), QAngle(0, 0, 0), ::T.now);
 		ent.health = 100000 - 50;
 		::HyperIce.Hit(ent);
 		Check("chipped", ::HyperIce.Blocks[ent.entindex()].hp == ::HyperIce.Health - 50);
@@ -234,7 +235,7 @@ Run({
 	grav_pulls_ice_loose = function() {
 		local p = MakePlayer(1);
 		local s = ::HyperIce.StateOf(p);
-		local ent = ::HyperIce.Place(p, s, Vector(100, 0, 0), 0, ::T.now);
+		local ent = ::HyperIce.Place(p, s, Vector(100, 0, 0), QAngle(0, 0, 0), ::T.now);
 		Hold(p, "weapon_physcannon");
 		AimAt(Vector(100, 0, 0), ent);
 		p.props.m_nButtons = K.ATTACK2;

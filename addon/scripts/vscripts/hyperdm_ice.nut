@@ -8,14 +8,17 @@
 	RefillDelay = 0.5,
 	BuildEvery = 0.12,
 	RampEvery = 0.08,
-	RampStep = 40.0,
+	RampStep = 44.0,
 	RampPitch = 25.0,
-	Overlap = 30.0,
+	Overlap = 40.0,
 
-	Model = "models/props_junk/wood_crate001a.mdl",
-	Size = 40.0,
-	Color = "170 220 255",
-	Alpha = 200,
+	Model = "models/props_c17/concrete_barrier001a.mdl",
+	RenderMode = 5,
+	Color = "120 200 255",
+	Alpha = 255,
+	WallDepth = 12.0,
+	SlabPitch = 90.0,
+	SlabDrop = 12.0,
 	Health = 80,
 	Life = 10.0,
 	Melt = 1.0,
@@ -98,11 +101,11 @@ function HyperIce::Crowded(spot) {
 	return false;
 }
 
-function HyperIce::Place(p, s, spot, yaw, now) {
+function HyperIce::Place(p, s, spot, angles, now) {
 	if (Crowded(spot) || !Spend(p, s, now))
 		return null;
-	local ent = SpawnEntityFromTable("prop_physics_override", { model = Model, origin = spot, angles = QAngle(0, yaw, 0), spawnflags = 8,
-	                                                          health = 100000, rendercolor = Color, rendermode = 1, renderamt = Alpha });
+	local ent = SpawnEntityFromTable("prop_physics_override", { model = Model, origin = spot, angles = angles, spawnflags = 8,
+	                                                          health = 100000, rendercolor = Color, rendermode = RenderMode, renderamt = Alpha });
 	if (ent == null || !ent.IsValid())
 		return null;
 	local block = { ent = ent, owner = p, hp = Health, born = now, melting = false, loose = false, last = 100000 };
@@ -159,8 +162,8 @@ function HyperIce::Wall(p, s, now) {
 		return trace.pos;
 	s.buildAt = now + BuildEvery;
 	local normal = ("plane_normal" in trace) ? trace.plane_normal : Vector(0, 0, 1);
-	local spot = trace.pos + normal * (Size * 0.5);
-	Place(p, s, spot, p.EyeAngles().y, now);
+	local spot = trace.pos + normal * WallDepth;
+	Place(p, s, spot, QAngle(0, p.EyeAngles().y, 0), now);
 	return trace.pos;
 }
 
@@ -174,8 +177,8 @@ function HyperIce::Ramp(p, s, now) {
 	if (pitch < -RampPitch) pitch = -RampPitch;
 	local rise = -sin(pitch * 0.0174533) * RampStep;
 	local flat = ::HyperDM.Flat(angles.Forward());
-	local spot = p.GetOrigin() + flat * (RampStep * 1.2) + Vector(0, 0, rise - Size * 0.5);
-	Place(p, s, spot, angles.y, now);
+	local spot = p.GetOrigin() + flat * (RampStep * 1.2) + Vector(0, 0, rise - SlabDrop);
+	Place(p, s, spot, QAngle(SlabPitch, angles.y, 0), now);
 	return spot;
 }
 

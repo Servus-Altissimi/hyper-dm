@@ -29,13 +29,17 @@ HyperSmoke("air accelerate", Convars.GetStr("sv_airaccelerate") == "30");
 local s = ::HyperIce.StateOf(a);
 s.meter = ::HyperIce.MeterMax;
 local spot = a.GetOrigin() + fwd * 120 + Vector(0, 0, 400);
-local block = ::HyperIce.Place(a, s, spot, yaw, Time());
+local block = ::HyperIce.Place(a, s, spot, QAngle(0, yaw, 0), Time());
 HyperSmoke("ice placed", block != null && block.IsValid());
 if (block != null && block.IsValid()) {
 	local centre = block.GetCenter();
 	local shot = { start = centre - fwd * 80, end = centre + fwd * 80, mask = 1174421507 };
 	TraceLineEx(shot);
 	HyperSmoke("ice stops shots", shot.hit && shot.enthit == block);
+	local hull = { start = centre - fwd * 80 - Vector(0, 0, 20), end = centre + fwd * 80 - Vector(0, 0, 20),
+	               hullmin = Vector(-16, -16, 0), hullmax = Vector(16, 16, 72), mask = 33636363 };
+	TraceHull(hull);
+	HyperSmoke("ice stops players", hull.hit && hull.enthit == block);
 	local name = "hyperdm_smoke_ice";
 	block.KeyValueFromString("targetname", name);
 	local hurt = SpawnEntityFromTable("point_hurt", { origin = centre, DamageTarget = name, DamageRadius = 0, Damage = 20, DamageType = 2, DamageDelay = 0.2 });
@@ -57,7 +61,7 @@ function HyperSmokeShatter() {
 	x.hurt.Kill();
 }
 
-local loose = ::HyperIce.Place(a, s, spot + Vector(0, 80, 0), yaw, Time());
+local loose = ::HyperIce.Place(a, s, spot + Vector(0, 140, 0), QAngle(0, yaw, 0), Time());
 HyperSmoke("ice loosened", loose != null && ::HyperIce.Loosen(loose));
 if (loose != null && loose.IsValid())
 	::HyperIce.Shatter(loose, false);
