@@ -19,7 +19,7 @@
 
 function HyperBots::Start() {
 	SendToServerConsole("hl2mp_bot_quota_mode fill");
-	SendToServerConsole("hl2mp_bot_join_after_player " + (WaitForHumans ? 1 : 0));
+	SendToServerConsole("hl2mp_bot_join_after_player 0");
 	SendToServerConsole("hl2mp_bot_difficulty " + Difficulty);
 	SetQuota(0);
 }
