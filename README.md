@@ -6,7 +6,7 @@ Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join wi
 
 | feature | what it does | knobs (`hyperdm_<feature>.nut`) |
 |---|---|---|
-| bots | Team Deathmatch filled to 8 players with bots named `[BOT] Kleiner` and so on; each human who joins replaces a bot. Bots join once a human is on, since an empty server hibernates and drops them | `Fill`, `Prefix`, `Names`, `Difficulty`, `WaitForHumans` |
+| bots | Team Deathmatch filled to 8 players with bots named `[BOT] Kleiner` and so on; each human who joins replaces a bot. Bots join once a human is on, since an empty server hibernates and drops them, and they join one every 4 s, since many bots joining at once crash the stock server | `Fill`, `Prefix`, `Names`, `Difficulty`, `WaitForHumans`, `RampEvery` |
 | spawn | 2 s of spawn protection (translucent, ended early by firing); humans spawn at the team spawn point farthest from enemies and out of their sight | `Guard`, `GuardAlpha`, `Safe`, `SafeBots`, `SeenPenalty`, `Margin` |
 | feedback | hitsound and kill sound for the attacker; a death recap: killer, weapon, their health and armour left, the damage you dealt them | `HitSound`, `KillSound`, `HitGap`, `Recap` |
 | chat | `!help`, `!fov 75 to 110`, `!model <name>` or `!model list`, `!rtv` and a map vote by chatting a number; a welcome line, a tip on each of the first 3 deaths, an `fps_max` warning | `FovMin`, `FovMax`, `Maps`, `VoteRatio`, `VoteTime`, `Tips`, `FpsMax` |
@@ -23,6 +23,7 @@ python3 -m tools run --map dm_overwatch --port 27016 --players 12 --dev
 python3 -m tools send "changelevel dm_runoff"   a console command over RCON (--port for another server)
 python3 -m tools smoke --port 27050           run tests/game/*.nut on a live server and print the results
 python3 -m tools crashtest [--stock]          kill a bot every 5 s until the server crashes, 5 runs, on port 27030
+python3 -m tools soak [--stock] [--minutes 10] [--bots 8]   let bots fight and count crashes and kills
 python3 -m tools install | uninstall
 python3 -m tools test                        compile every script and run the unit suite
 ```
@@ -31,7 +32,8 @@ python3 -m tools test                        compile every script and run the un
 
 ## Known engine limits
 
-- HL2DM's own bots crash the server now and then (`Behavior<CHL2MPBot>::Update`), on deaths and when bots are added or kicked; the stock server does it too. `tools run` restarts the server within seconds.
+- HL2DM's own bots crash the server now and then (`Behavior<CHL2MPBot>::Update`), on deaths and when bots are added or kicked; the stock server does it too. With 8 bots joining Team Deathmatch at once the stock server crashed every 8 to 9 seconds; the ramp brings that down to a few crashes at fill time. `tools run` restarts the server within seconds.
+- `sv_infinite_aux_power` is a cheat cvar, so it cannot be set on a normal server.
 - Gun damage is built in: the `sk_plr_dmg_*` cvars do nothing and there is no damage hook, so damage can only be raised, never lowered.
 - An empty server hibernates and drops its bots; they return when someone joins.
 
