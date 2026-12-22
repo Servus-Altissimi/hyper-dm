@@ -227,6 +227,51 @@ def crashtest(args):
         print(f"median {statistics.median(results)} of {sorted(results)}", flush=True)
 
 
+def soak(args):
+    if args.port == 27015:
+        sys.exit("soak needs a spare port, 27015 is the play server")
+    aside = GAME / "hyperdm.crashtest"
+    if aside.exists() and not TARGET.exists():
+        aside.rename(TARGET)
+    local = GAME / "hl2mp/custom/zz_soak/scripts/vscripts"
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "hyperdm_local.nut").write_text(f"::HyperBots.WaitForHumans = false;\n::HyperBots.Fill = {args.bots};\n")
+    if args.stock and TARGET.exists():
+        TARGET.rename(aside)
+    elif not args.stock:
+        install(args)
+    extra = (STOCK_TDM + ("+hl2mp_bot_quota", str(args.bots)) if args.stock else ()) + cvars(args.cvar)
+    cmd = command(lan_ip(), args.port, 16, args.map, False, extra)
+    name = "stock" if args.stock else "mod"
+    log = RUN / f"soak_{name}_{args.port}.log"
+    deadline = time.time() + args.minutes * 60
+    crashes = 0
+    try:
+        with open(log, "w") as out:
+            while time.time() < deadline:
+                proc = subprocess.Popen(cmd, env=environment(), cwd=GAME, stdout=out, stderr=subprocess.STDOUT)
+                if ready(args.port, proc, 90):
+                    add_bots(args.port, proc, 1)
+                while proc.poll() is None and time.time() < deadline:
+                    time.sleep(1)
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+                    break
+                crashes += 1
+                print(f"crash {crashes} at {args.minutes * 60 - (deadline - time.time()):.0f} s", flush=True)
+    finally:
+        if aside.exists():
+            aside.rename(TARGET)
+        shutil.rmtree(GAME / "hl2mp/custom/zz_soak")
+    kills = sum(1 for line in open(log, errors="replace") if '" killed "' in line)
+    print(f"{name}: {crashes} crashes and {kills} kills in {args.minutes} min", flush=True)
+
+
 STOCK_TDM = ("+mp_teamplay", "1", "+hl2mp_bot_quota_mode", "fill", "+hl2mp_bot_quota", "8", "+hl2mp_bot_join_after_player", "0")
 
 KILL_SCRIPT = """local p = null;
@@ -281,6 +326,14 @@ def main():
     p.add_argument("--stock", action="store_true")
     p.add_argument("--cvar", action="append", metavar="NAME=VALUE", help="extra server cvar, repeatable")
     p.set_defaults(func=crashtest)
+    p = sub.add_parser("soak")
+    p.add_argument("--port", type=int, default=27030)
+    p.add_argument("--map", default="dm_lockdown")
+    p.add_argument("--minutes", type=float, default=10)
+    p.add_argument("--bots", type=int, default=8)
+    p.add_argument("--stock", action="store_true")
+    p.add_argument("--cvar", action="append", metavar="NAME=VALUE", help="extra server cvar, repeatable")
+    p.set_defaults(func=soak)
     p = sub.add_parser("run")
     p.add_argument("--map", default="dm_lockdown")
     p.add_argument("--ip", help="address to bind, the LAN address by default")
