@@ -161,6 +161,7 @@ def crashtest(args):
     kill_dir = GAME / "hl2mp/custom/zz_crashtest/scripts/vscripts"
     kill_dir.mkdir(parents=True, exist_ok=True)
     (kill_dir / "hyperdm_crashkill.nut").write_text(KILL_SCRIPT)
+    (kill_dir / "hyperdm_local.nut").write_text("::HyperBots.WaitForHumans = false;\n")
     aside = GAME / "hyperdm.crashtest"
     if aside.exists() and not TARGET.exists():
         aside.rename(TARGET)
@@ -172,7 +173,7 @@ def crashtest(args):
     results = []
     try:
         for i in range(1, args.runs + 1):
-            cmd = command(lan_ip(), args.port, 8, args.map, False)
+            cmd = command(lan_ip(), args.port, 16, args.map, False, STOCK_TDM if args.stock else ())
             name = "stock" if args.stock else "mod"
             with open(RUN / f"crashtest_{name}_{i}.log", "w") as out:
                 proc = subprocess.Popen(cmd, env=environment(), cwd=GAME, stdout=out, stderr=subprocess.STDOUT)
@@ -184,8 +185,8 @@ def crashtest(args):
                     proc.kill()
                     proc.wait()
                     continue
-                add_bots(args.port, proc, 4)
-                time.sleep(10)
+                add_bots(args.port, proc, 1)
+                time.sleep(15)
                 while kills < args.kills and not crashed:
                     try:
                         rcon(args.port, "script_execute hyperdm_crashkill")
@@ -217,6 +218,8 @@ def crashtest(args):
     if results:
         print(f"median {statistics.median(results)} of {sorted(results)}", flush=True)
 
+
+STOCK_TDM = ("+mp_teamplay", "1", "+hl2mp_bot_quota_mode", "fill", "+hl2mp_bot_quota", "8", "+hl2mp_bot_join_after_player", "0")
 
 KILL_SCRIPT = """local p = null;
 while ((p = Entities.FindByClassname(p, "player")) != null)
