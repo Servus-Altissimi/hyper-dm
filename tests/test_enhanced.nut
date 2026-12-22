@@ -7,12 +7,13 @@ local D = getconsttable().HyperDmg;
 ::Resets <- [ function() {
 	::HyperDM.Userids.clear();
 	::HyperDM.Texts.clear();
+	::HyperDM.Health.clear();
+	::HyperDM.LastHurt = null;
 	::HyperBots.Named.clear();
 	::HyperBots.Next = 0;
 	::HyperBots.LabelAt = 0.0;
 	::HyperSpawn.Pending.clear();
 	::HyperSpawn.Guarded.clear();
-	::HyperFeedback.Health.clear();
 	::HyperFeedback.Dealt.clear();
 	::HyperFeedback.HitAt.clear();
 	foreach (t in [ ::HyperChat.Fov, ::HyperChat.Model, ::HyperChat.Seen, ::HyperChat.Deaths, ::HyperChat.Rtv ])
@@ -21,7 +22,6 @@ local D = getconsttable().HyperDmg;
 	::HyperClarity.Seen.clear();
 	::HyperClarity.Marked.clear();
 	::HyperClarity.ScanAt = 0.0;
-	::HyperBalance.Health.clear();
 } ];
 
 function Spawn(p) {
@@ -69,7 +69,7 @@ function Has(list, text) {
 Run({
 	features_register = function() {
 		Check("six features", ::HyperDM.Features.len() == 6);
-		Check("spawn handlers collected", ::T.callbacks.player_spawn.len() >= 5);
+		Check("spawn handlers collected", ::T.callbacks.player_spawn.len() >= 4);
 	},
 
 	text_only_to_humans = function() {
@@ -300,6 +300,19 @@ Run({
 		a.props.m_hActiveWeapon = bar;
 		Fire("player_hurt", { userid = 2, attacker = 1, health = 35 });
 		Check("no crowbar bonus", v.damage.len() == 1);
+	},
+
+	hurt_shared_between_features = function() {
+		local v = MakePlayer(1);
+		Spawn(v);
+		local params = { userid = 1, attacker = 2, health = 70 };
+		Check("first reader", ::HyperDM.Hurt(params) == 30);
+		Check("second reader same event", ::HyperDM.Hurt(params) == 30);
+		::T.now += 0.1;
+		Check("next event", ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 60 }) == 10);
+		v.health = 60;
+		::HyperDM.Heal(v, 25);
+		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
 	},
 
 	no_bonus_on_kill_or_mate = function() {

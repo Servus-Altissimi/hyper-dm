@@ -13,7 +13,10 @@ enum HyperDmg { BULLET = 2, BLAST = 64, CLUB = 128, SHOCK = 256 }
 	Features = [],
 	Userids = {},
 	Texts = {},
-	LastTick = 0.0
+	Health = {},
+	LastHurt = null,
+	LastTick = 0.0,
+	LastDelta = 0.015
 }
 
 function HyperDM::Log(msg) {
@@ -38,6 +41,8 @@ function HyperDM::EnsureTick() {
 
 function HyperDM::Tick() {
 	local now = Time();
+	local dt = now - LastTick;
+	LastDelta = (dt <= 0.0 || dt > 0.25) ? 0.015 : dt;
 	LastTick = now;
 	foreach (feature in Features)
 		if ("Tick" in feature)
@@ -102,6 +107,28 @@ function HyperDM::Flat(v) {
 	return f;
 }
 
+function HyperDM::Hurt(params) {
+	local key = params.userid + ":" + params.health + ":" + Time();
+	if (LastHurt != null && LastHurt.key == key)
+		return LastHurt.damage;
+	local p = FromUserid(params.userid);
+	if (p == null)
+		return 0;
+	local id = p.entindex();
+	local before = (id in Health) ? Health[id] : 100;
+	Health[id] <- params.health;
+	LastHurt = { key = key, damage = before - params.health };
+	return LastHurt.damage;
+}
+
+function HyperDM::Heal(p, amount) {
+	if (p == null || !p.IsValid() || !p.IsAlive() || amount <= 0)
+		return;
+	local health = p.GetHealth() + amount;
+	p.SetHealth(health);
+	Health[p.entindex()] <- health;
+}
+
 function HyperDM::Text(p, channel, message, hold, x = null, y = null, color = null) {
 	if (p == null || !p.IsValid() || IsPlayerABot(p))
 		return;
@@ -121,8 +148,14 @@ function HyperDM::Text(p, channel, message, hold, x = null, y = null, color = nu
 function HyperDM::OnGameEvent_player_spawn(params) {
 	EnsureTick();
 	local p = FromUserid(params.userid);
-	if (p != null)
-		Userids[p.entindex()] <- params.userid;
+	if (p == null)
+		return;
+	Userids[p.entindex()] <- params.userid;
+	Health[p.entindex()] <- p.GetHealth();
+}
+
+function HyperDM::OnGameEvent_player_hurt(params) {
+	Hurt(params);
 }
 
 function HyperDM::OnGameEvent_player_team(params) {
@@ -133,8 +166,11 @@ function HyperDM::OnGameEvent_player_team(params) {
 
 function HyperDM::OnGameEvent_player_disconnect(params) {
 	local p = FromUserid(params.userid);
-	if (p != null && p.entindex() in Userids)
-		delete Userids[p.entindex()];
+	if (p == null)
+		return;
+	foreach (table in [ Userids, Health ])
+		if (p.entindex() in table)
+			delete table[p.entindex()];
 }
 
 __CollectGameEventCallbacks(HyperDM);

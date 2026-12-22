@@ -12,7 +12,6 @@
 	            combine_ball = "combine ball", prop_combine_ball = "combine ball", physics = "a physics prop", physbox = "a physics prop",
 	            crowbar = "crowbar", stunstick = "stunstick", slam = "SLAM", npc_satchel = "SLAM", npc_tripmine = "tripmine", physcannon = "gravity gun" },
 
-	Health = {},
 	Dealt = {},
 	HitAt = {}
 }
@@ -35,7 +34,6 @@ function HyperFeedback::OnGameEvent_player_spawn(params) {
 	if (p == null)
 		return;
 	local id = p.entindex();
-	Health[id] <- p.GetHealth();
 	foreach (key, _ in clone Dealt)
 		if (split(key, ":")[0] == id.tostring())
 			delete Dealt[key];
@@ -45,14 +43,11 @@ function HyperFeedback::OnGameEvent_player_hurt(params) {
 	local victim = ::HyperDM.FromUserid(params.userid);
 	if (victim == null)
 		return;
-	local id = victim.entindex();
-	local before = (id in Health) ? Health[id] : 100;
-	Health[id] <- params.health;
+	local damage = ::HyperDM.Hurt(params);
 	local attacker = ("attacker" in params) ? ::HyperDM.FromUserid(params.attacker) : null;
 	if (attacker == null || attacker == victim || ::HyperDM.Mate(attacker, victim))
 		return;
 	local key = Key(attacker, victim);
-	local damage = before - params.health;
 	if (damage > 0)
 		Dealt[key] <- ((key in Dealt) ? Dealt[key] : 0) + damage;
 	local now = Time();
@@ -68,7 +63,6 @@ function HyperFeedback::OnGameEvent_player_death(params) {
 	local killer = ("attacker" in params) ? ::HyperDM.FromUserid(params.attacker) : null;
 	if (victim == null)
 		return;
-	Health[victim.entindex()] <- 0;
 	if (killer == null || killer == victim) {
 		if (Recap)
 			::HyperDM.Text(victim, RecapChannel, "You killed yourself.", RecapHold, null, RecapY);
