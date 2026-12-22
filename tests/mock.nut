@@ -11,7 +11,14 @@ function EmitSoundOn(s, e) { ::T.sounds.append({ sound = s, ent = e }); }
 function EntFireByHandle(e, input, param, delay, activator, caller) { ::T.fired.append({ input = input, ent = e, delay = delay }); }
 function AddThinkToEnt(e, f) { e.think = f; }
 function IsPlayerABot(p) { return p.bot; }
-function TraceLineEx(t) { t.hit <- false; t.fraction <- 1.0; t.pos <- t.end; return t; }
+function TraceLineEx(t) {
+	t.hit <- false;
+	t.fraction <- 1.0;
+	t.pos <- t.end;
+	if ("trace" in ::T && ::T.trace != null)
+		::T.trace(t);
+	return t;
+}
 function __CollectGameEventCallbacks(scope) {
 	foreach (key, value in scope)
 		if (typeof value == "function" && key.find("OnGameEvent_") == 0) {
@@ -97,6 +104,10 @@ class Ent {
 	function SetAbsOrigin(v) { origin = Vector(v.x, v.y, v.z); }
 	function EyePosition() { return GetOrigin() + Vector(0, 0, 64); }
 	function SetModel(m) { model = m; }
+	function GetCenter() { return GetOrigin() + Vector(0, 0, 20); }
+	function ConnectOutput(output, func) { kv["output_" + output] <- func; }
+	function SetModelScale(s, d) { kv.scale <- s; }
+	function GetModelScale() { return ("scale" in kv) ? kv.scale : 1.0; }
 	function KeyValueFromInt(k, v) { kv[k] <- v; }
 	function KeyValueFromFloat(k, v) { kv[k] <- v; }
 	function EyeAngles() { return QAngle(angles.x, angles.y, angles.z); }
@@ -148,15 +159,21 @@ class NetPropsClass {
 class ConvarsClass {
 	function GetBool(n) { return (n in ::T.cvars) && ::T.cvars[n]; }
 	function GetInt(n) { return (n in ::T.cvars) ? ::T.cvars[n].tointeger() : 0; }
+	function GetStr(n) { return (n in ::T.cvars) ? ::T.cvars[n].tostring() : ""; }
 	function GetClientConvarValue(n, i) { return (i + ":" + n) in ::T.clientCvars ? ::T.clientCvars[i + ":" + n] : ""; }
 }
 ::Convars <- ConvarsClass();
 
 class EntitiesClass {
 	function Next(prev) { return prev == null ? 0 : ::T.ents.find(prev) + 1; }
+	function Match(cls, pattern) {
+		if (pattern.len() > 0 && pattern[pattern.len() - 1] == '*')
+			return cls.find(pattern.slice(0, pattern.len() - 1)) == 0;
+		return cls == pattern;
+	}
 	function FindByClassname(prev, cls) {
 		for (local i = Next(prev); i < ::T.ents.len(); i++)
-			if (::T.ents[i].valid && ::T.ents[i].cls == cls)
+			if (::T.ents[i].valid && Match(::T.ents[i].cls, cls))
 				return ::T.ents[i];
 		return null;
 	}
@@ -197,6 +214,7 @@ function Reset() {
 	::T.console.clear();
 	::T.prints.clear();
 	::T.clientCvars.clear();
+	::T.trace <- null;
 	if ("Resets" in getroottable())
 		foreach (reset in ::Resets)
 			reset();
