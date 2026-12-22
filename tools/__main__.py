@@ -153,7 +153,7 @@ def smoke(args):
     for path in sorted((ROOT / "tests/game").glob("*.nut")):
         shutil.copy(path, TARGET / "scripts/vscripts" / path.name)
         rcon(args.port, f"script_execute {path.stem}")
-    time.sleep(2)
+    time.sleep(3)
     with open(log, errors="replace") as f:
         f.seek(offset)
         lines = [line.rstrip() for line in f if "smoke]" in line]
