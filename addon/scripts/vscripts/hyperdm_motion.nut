@@ -1,6 +1,8 @@
 ::HyperMotion <- {
 	Id = "motion",
-	Cvars = { sv_infinite_aux_power = "1", hl2_sprintspeed = "380", sv_airaccelerate = "30" },
+	Cvars = { hl2_sprintspeed = "380", sv_airaccelerate = "30" },
+	EndlessSprint = true,
+	SuitMax = 100.0,
 	Explosives = [ "rpg_missile", "grenade_ar2", "npc_grenade_frag" ],
 	SelfHeal = 0.75,
 	SelfKnock = 380.0,
@@ -17,7 +19,15 @@ function HyperMotion::Start() {
 		SendToServerConsole(name + " " + value);
 }
 
+function HyperMotion::Refill() {
+	foreach (p in ::HyperDM.Players())
+		if (::HyperDM.Playing(p) && NetProps.GetPropFloat(p, "m_HL2Local.m_flSuitPower") < SuitMax)
+			NetProps.SetPropFloat(p, "m_HL2Local.m_flSuitPower", SuitMax);
+}
+
 function HyperMotion::Tick(now) {
+	if (EndlessSprint)
+		Refill();
 	local alive = {};
 	foreach (cls in Explosives) {
 		local e = null;
