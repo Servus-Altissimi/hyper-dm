@@ -65,7 +65,7 @@ function HyperIce::StateOf(p) {
 	if (!(id in State))
 		State[id] <- { meter = MeterMax, spentAt = -10.0, buildAt = 0.0, rampAt = 0.0, blocks = [],
 		               frost = 0.0, frostAt = -10.0, frozenUntil = 0.0, frostBy = null, pain = 0.0, engineLag = 1.0, appliedLag = 1.0,
-		               beam = null, beamStart = null, beamEnd = null, holding = false, health = 100 };
+		               beam = null, beamStart = null, beamEnd = null, holding = false };
 	return State[id];
 }
 
@@ -324,9 +324,8 @@ function HyperIce::OnGameEvent_player_hurt(params) {
 	if (victim == null)
 		return;
 	local s = StateOf(victim);
-	local before = s.health;
-	s.health = params.health;
-	if (Adding || params.health <= 0 || params.health >= before || Time() >= s.frozenUntil)
+	local damage = ::HyperDM.Hurt(params);
+	if (Adding || params.health <= 0 || damage <= 0 || Time() >= s.frozenUntil)
 		return;
 	local attacker = ("attacker" in params) ? ::HyperDM.FromUserid(params.attacker) : null;
 	if (attacker == null || attacker == victim)
@@ -335,7 +334,7 @@ function HyperIce::OnGameEvent_player_hurt(params) {
 	s.frost = 0.0;
 	EmitSoundOn(Sounds.Shatter, victim);
 	Adding = true;
-	try { victim.TakeDamage(before - params.health, 0, attacker); } catch (e) { ::HyperDM.Log("shatter damage failed: " + e); }
+	try { victim.TakeDamage(damage, 0, attacker); } catch (e) { ::HyperDM.Log("shatter damage failed: " + e); }
 	Adding = false;
 }
 
@@ -347,7 +346,6 @@ function HyperIce::OnGameEvent_player_spawn(params) {
 	s.meter = MeterMax;
 	s.frost = 0.0;
 	s.frozenUntil = 0.0;
-	s.health = p.GetHealth();
 	p.KeyValueFromString("rendercolor", "255 255 255");
 }
 
