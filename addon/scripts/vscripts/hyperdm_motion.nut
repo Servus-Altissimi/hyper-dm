@@ -1,0 +1,61 @@
+::HyperMotion <- {
+	Id = "motion",
+	Cvars = { sv_infinite_aux_power = "1", hl2_sprintspeed = "380", sv_airaccelerate = "30" },
+	Explosives = [ "rpg_missile", "grenade_ar2", "npc_grenade_frag" ],
+	SelfHeal = 0.75,
+	SelfKnock = 380.0,
+	SelfLift = 160.0,
+	BlastWindow = 0.3,
+	BlastRadius = 260.0,
+
+	Tracked = {},
+	Blasts = []
+}
+
+function HyperMotion::Start() {
+	foreach (name, value in Cvars)
+		SendToServerConsole(name + " " + value);
+}
+
+function HyperMotion::Tick(now) {
+	local alive = {};
+	foreach (cls in Explosives) {
+		local e = null;
+		while ((e = Entities.FindByClassname(e, cls)) != null) {
+			alive[e.entindex()] <- true;
+			Tracked[e.entindex()] <- { ent = e, pos = e.GetOrigin() };
+		}
+	}
+	foreach (id, entry in clone Tracked)
+		if (!(id in alive) || !entry.ent.IsValid()) {
+			Blasts.append({ pos = entry.pos, at = now });
+			delete Tracked[id];
+		}
+	while (Blasts.len() > 0 && now - Blasts[0].at > BlastWindow)
+		Blasts.remove(0);
+}
+
+function HyperMotion::Blast(p) {
+	local centre = p.GetOrigin() + Vector(0, 0, 36);
+	local best = null;
+	foreach (b in Blasts)
+		if ((b.pos - centre).Length() <= BlastRadius && (best == null || (b.pos - centre).Length() < (best.pos - centre).Length()))
+			best = b;
+	return best;
+}
+
+function HyperMotion::OnGameEvent_player_hurt(params) {
+	local p = ::HyperDM.FromUserid(params.userid);
+	if (p == null || !("attacker" in params) || params.attacker != params.userid)
+		return;
+	local damage = ::HyperDM.Hurt(params);
+	local blast = Blast(p);
+	if (blast == null || damage <= 0 || params.health <= 0)
+		return;
+	p.SetHealth(params.health + (damage * SelfHeal).tointeger());
+	local away = p.GetOrigin() + Vector(0, 0, 36) - blast.pos;
+	away.Norm();
+	p.SetAbsVelocity(p.GetAbsVelocity() + away * SelfKnock + Vector(0, 0, SelfLift));
+}
+
+::HyperDM.Register(HyperMotion);
