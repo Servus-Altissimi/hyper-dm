@@ -47,6 +47,14 @@ def command(ip, port, players, game_map, dev, extra=()):
     return cmd
 
 
+def cvars(pairs):
+    extra = []
+    for pair in pairs or []:
+        name, _, value = pair.partition("=")
+        extra += [f"+{name}", value]
+    return tuple(extra)
+
+
 def environment():
     return dict(os.environ, LD_LIBRARY_PATH=f"{GAME / 'bin/linux64'}:{GAME}")
 
@@ -55,7 +63,7 @@ def run(args):
     install(args)
     ip = args.ip or lan_ip()
     print(f"server at {ip}:{args.port}", flush=True)
-    cmd = command(ip, args.port, args.players, args.map, args.dev)
+    cmd = command(ip, args.port, args.players, args.map, args.dev, cvars(args.cvar))
     while True:
         proc = subprocess.Popen(cmd, env=environment(), cwd=GAME)
         try:
@@ -173,7 +181,7 @@ def crashtest(args):
     results = []
     try:
         for i in range(1, args.runs + 1):
-            cmd = command(lan_ip(), args.port, 16, args.map, False, STOCK_TDM if args.stock else ())
+            cmd = command(lan_ip(), args.port, 16, args.map, False, (STOCK_TDM if args.stock else ()) + cvars(args.cvar))
             name = "stock" if args.stock else "mod"
             with open(RUN / f"crashtest_{name}_{i}.log", "w") as out:
                 proc = subprocess.Popen(cmd, env=environment(), cwd=GAME, stdout=out, stderr=subprocess.STDOUT)
@@ -271,6 +279,7 @@ def main():
     p.add_argument("--kills", type=int, default=30)
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--stock", action="store_true")
+    p.add_argument("--cvar", action="append", metavar="NAME=VALUE", help="extra server cvar, repeatable")
     p.set_defaults(func=crashtest)
     p = sub.add_parser("run")
     p.add_argument("--map", default="dm_lockdown")
@@ -279,6 +288,7 @@ def main():
     p.add_argument("--players", type=int, default=16)
     p.add_argument("--bots", type=int, default=0)
     p.add_argument("--dev", action="store_true")
+    p.add_argument("--cvar", action="append", metavar="NAME=VALUE", help="extra server cvar, repeatable")
     p.set_defaults(func=run)
     p = sub.add_parser("send")
     p.add_argument("--port", type=int, default=27015)
