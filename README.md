@@ -1,8 +1,18 @@
 # Hyper Deathmatch
 
-Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join with a stock client. This branch, `enhanced`, is HL2DM run the way its players keep asking for: Team Deathmatch filled with honestly labelled bots, spawn protection, hitsounds, a death recap and chat commands, with weapons, maps, movement and the gravity gun left vanilla. The `hyper` branch builds an over-the-top mode on top of it. `docs/design.md` has the research and the design behind both.
+Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join with a stock client. This branch, `hyper`, is an over-the-top Team Deathmatch built on `enhanced` (HL2DM run the way its players keep asking for: labelled bots, spawn protection, hitsounds, a death recap, chat commands). `docs/design.md` has the research and the design behind both.
 
-## Features
+## Hyper
+
+| feature | what it does | knobs (`hyperdm_<feature>.nut`) |
+|---|---|---|
+| ice | The stunstick is the **Ice Gun** from the cancelled Episode Three. Primary fire projects a blue beam and builds ice blocks where it lands; secondary builds a ramp of ice from your feet toward where you look, and keeps extruding while you move, so you can ride it across gaps. The beam on an enemy frosts them: slowed, tinted blue, 6 damage a second, then frozen solid for 1.2 s, and the next hit on a frozen player lands twice. Ice meter 100, 8 per block, refills after 0.5 s. Blocks have 80 health against real weapons, melt after 10 s, cap 24 per player | `Range`, `Cost`, `Refill`, `Health`, `Life`, `Cap`, `FreezeRate`, `FrozenTime` |
+| grav | The gravity gun shoves enemies (650 force, 10 damage), launches you off any surface you punt within 128 units, and pulls ice blocks loose so it can throw them | `PuntForce`, `PuntDamage`, `JumpForce`, `JumpCooldown` |
+| motion | Endless sprint (suit power refilled every tick), sprint speed 380, air acceleration 30; your own rockets and grenades heal back 75% of their damage and throw you further, for rocket and grenade jumps | `Cvars`, `EndlessSprint`, `SelfHeal`, `SelfKnock` |
+| director | Every 90 s (first after 60 s) Overwatch announces one 20 s event in its own voice: supply drop (headcrab canisters crash in and leave health, armour and a power weapon), low gravity, citadel surge (the super gravity gun for everyone) or blackout (dense dark fog, flashlights on) | `Every`, `Warn`, `Last`, `Events` |
+| bounty | Overwatch calls out 3, 5 and 8 kill streaks and their end; the frag leader carries a glowing bounty marker (line of sight only) worth an extra frag, full health and armour; players 5 frags behind the leader heal back 20% of damage | `Streaks`, `MinLead`, `BountyFrags`, `CatchupGap`, `CatchupShare` |
+
+## Enhanced features (inherited)
 
 | feature | what it does | knobs (`hyperdm_<feature>.nut`) |
 |---|---|---|
