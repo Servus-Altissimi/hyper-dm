@@ -292,8 +292,11 @@ Run({
 
 	motion_cvars = function() {
 		::HyperMotion.Start();
-		Check("infinite sprint", ::T.console.find("sv_infinite_aux_power 1") != null);
 		Check("air control", ::T.console.find("sv_airaccelerate 30") != null);
+		local p = MakePlayer(1);
+		p.props["m_HL2Local.m_flSuitPower"] <- 20.0;
+		Tick();
+		Check("suit refilled", p.props["m_HL2Local.m_flSuitPower"] == ::HyperMotion.SuitMax);
 	},
 
 	rocket_jump_refund = function() {
