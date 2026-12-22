@@ -3,7 +3,8 @@ enum HyperTeam { UNASSIGNED = 0, SPECTATOR = 1, COMBINE = 2, REBELS = 3 }
 enum HyperDmg { BULLET = 2, BLAST = 64, CLUB = 128, SHOCK = 256 }
 
 ::HyperDM <- {
-	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look" ],
+	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look",
+	          "hyperdm_ice", "hyperdm_grav", "hyperdm_motion", "hyperdm_director", "hyperdm_bounty" ],
 
 	TickDelay = -1,
 	HudX = -1.0,
