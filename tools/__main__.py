@@ -37,13 +37,15 @@ def lan_ip():
         return s.getsockname()[0]
 
 
-def command(ip, port, players, game_map, dev, extra=()):
+def command(ip, port, players, game_map, dev, extra=(), insecure=False):
     cmd = [str(GAME / "srcds_linux64"), "-game", "hl2mp", "-console", "-norestart", "-condebug",
            "+ip", ip, "-port", str(port), "+maxplayers", str(players),
            "+exec", "hyperdm_server", *extra,
            "+rcon_password", password(), "+map", game_map]
     if dev:
         cmd.insert(5, "-dev")
+    if insecure:
+        cmd.insert(5, "-insecure")
     return cmd
 
 
@@ -63,7 +65,7 @@ def run(args):
     install(args)
     ip = args.ip or lan_ip()
     print(f"server at {ip}:{args.port}", flush=True)
-    cmd = command(ip, args.port, args.players, args.map, args.dev, cvars(args.cvar))
+    cmd = command(ip, args.port, args.players, args.map, args.dev, cvars(args.cvar), args.insecure)
     while True:
         proc = subprocess.Popen(cmd, env=environment(), cwd=GAME)
         try:
@@ -342,6 +344,7 @@ def main():
     p.add_argument("--players", type=int, default=16)
     p.add_argument("--bots", type=int, default=0)
     p.add_argument("--dev", action="store_true")
+    p.add_argument("--insecure", action="store_true", help="no VAC, so a client started outside Steam can join")
     p.add_argument("--cvar", action="append", metavar="NAME=VALUE", help="extra server cvar, repeatable")
     p.set_defaults(func=run)
     p = sub.add_parser("send")
