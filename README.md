@@ -1,65 +1,40 @@
 # Hyper Deathmatch
 
-A Half-Life 2: Deathmatch server mod in VScript (Squirrel) that brings the
-Hyper Dead 4 Lyfe movement kit and its gimmicks to deathmatch. Server side
-only: players join with a stock client.
+Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join with a stock client. This branch, `enhanced`, is HL2DM run the way its players keep asking for: Team Deathmatch filled with honestly labelled bots, spawn protection, hitsounds, a death recap and chat commands, with weapons, maps, movement and the gravity gun left vanilla. The `hyper` branch builds an over-the-top mode on top of it. `docs/design.md` has the research and the design behind both.
 
-## Moves
-All moves share one stamina bar (100, regen 30/s after 0.6 s), shown at the
-bottom of the screen.
+## Features
 
-| input | move |
-|---|---|
-| double tap forward, or `+alt2` | dash (20); heavy shoulder charge when standing still (35); slide when crouched (15) |
-| the same in the air | flying kick (25): 55 damage and a launch, a hit refunds it and bounces you back |
-| jump in the air | double jump (15) |
-| hold forward along a wall in the air | wall run (drains stamina), jump to wall jump |
-| kick within 0.35 s of a wall run | wall kick: 1.5x speed, 2x damage |
-| double tap left or right | side dive (30) with 0.25 s of invulnerability |
+| feature | what it does | knobs (`hyperdm_<feature>.nut`) |
+|---|---|---|
+| bots | Team Deathmatch filled to 8 players with bots named `[BOT] Kleiner` and so on; each human who joins replaces a bot. Bots join once a human is on, since an empty server hibernates and drops them | `Fill`, `Prefix`, `Names`, `Difficulty`, `WaitForHumans` |
+| spawn | 2 s of spawn protection (translucent, ended early by firing); humans spawn at the team spawn point farthest from enemies and out of their sight | `Guard`, `GuardAlpha`, `Safe`, `SafeBots`, `SeenPenalty`, `Margin` |
+| feedback | hitsound and kill sound for the attacker; a death recap: killer, weapon, their health and armour left, the damage you dealt them | `HitSound`, `KillSound`, `HitGap`, `Recap` |
+| chat | `!help`, `!fov 75 to 110`, `!model <name>` or `!model list`, `!rtv` and a map vote by chatting a number; a welcome line, a tip on each of the first 3 deaths, an `fps_max` warning | `FovMin`, `FovMax`, `Maps`, `VoteRatio`, `VoteTime`, `Tips`, `FpsMax` |
+| clarity | short trails on crossbow bolts, rockets and grenades; a team-coloured arrow over every player in Team Deathmatch, depth-tested so it never shows through walls | `Trails`, `Markers`, `TeamColors` |
+| balance | the stunstick deals 10 extra damage per hit: it hits for 40 and swings half as fast as the crowbar (25), so this brings its kill time in line | `Bonus` |
 
-A dash, slide, charge or kick that passes a rocket, SMG grenade, frag
-grenade, crossbow bolt or combine ball knocks it back where you look and
-makes it yours.
-
-## Gimmicks
-- **Momentum:** base speed 1.1x, +20% after 4 s of running, +5% per kill (up
-  to 6, for 10 s). A kill refunds 20 stamina.
-- **HYPER:** 3 kills within 6 s gives 5 s of 1.3x speed, triple regen, a
-  full bar, endless kicks and a trail.
-- **Glory kill:** a player hurt to 25 health or less reels and sparks for
-  3 s. A dash, charge, slide or kick finishes them: a blast that hurts and
-  throws everyone near, 25 health (up to 150) and a full bar for you.
-- **Death shockwave:** every death sends three rings 450u out from the body,
-  throwing and hurting whoever stands in them.
+Server owners can override any knob without editing the mod: put a `scripts/vscripts/hyperdm_local.nut` in any `custom/` folder, for example `::HyperBots.Fill = 12;`. It loads after the features and before they start.
 
 ## Server
-```
-python3 -m tools run              install the mod and start srcds (dm_lockdown, LAN address, port 27015)
-python3 -m tools run --map dm_overwatch --port 27016 --players 12 --bots 4
-python3 -m tools send "changelevel dm_runoff"   a console command over RCON
-python3 -m tools smoke            run tests/game/hyperdm_smoke.nut on the live server (needs 2 players or bots)
-python3 -m tools install          copy addon/ into the server's hl2mp/custom/hyperdm
-python3 -m tools uninstall
-python3 -m tools test             compile every script and run the unit suite
-```
-`HL2DM` is the dedicated server's folder (app 232370), `~/servers/hl2dm`
-unless set. Install it with
-`steamcmd +force_install_dir ~/servers/hl2dm +login anonymous +app_update 232370 validate +quit`.
-`addon/cfg/hyperdm_server.cfg` holds the server settings and
-`hyperdm_mapcycle.txt` the map cycle. The RCON password is generated into
-`run/rcon_password`.
 
-`run` restarts the server when it crashes. HL2DM's own bots crash the
-server now and then after bot deaths (`Behavior<CHL2MPBot>::Update`, the stock
-server without this mod does it too), so `--bots` is for practice.
+```
+python3 -m tools run                         install the mod and start srcds on the LAN address, port 27015, restarting after crashes
+python3 -m tools run --map dm_overwatch --port 27016 --players 12 --dev
+python3 -m tools send "changelevel dm_runoff"   a console command over RCON (--port for another server)
+python3 -m tools smoke --port 27050           run tests/game/*.nut on a live server and print the results
+python3 -m tools crashtest [--stock]          kill a bot every 5 s until the server crashes, 5 runs, on port 27030
+python3 -m tools install | uninstall
+python3 -m tools test                        compile every script and run the unit suite
+```
 
-Players bind the dash key with `bind mouse4 +alt2`; double tapping forward
-works without a bind.
+`HL2DM` is the dedicated server's folder (app 232370), `~/servers/hl2dm` unless set. Install it with `steamcmd +force_install_dir ~/servers/hl2dm +login anonymous +app_update 232370 validate +quit`. `addon/cfg/hyperdm_server.cfg` holds the server settings, `hyperdm_mapcycle.txt` the map cycle; the RCON password is generated into `run/rcon_password`.
+
+## Known engine limits
+
+- HL2DM's own bots crash the server now and then (`Behavior<CHL2MPBot>::Update`), on deaths and when bots are added or kicked; the stock server does it too. `tools run` restarts the server within seconds.
+- Gun damage is built in: the `sk_plr_dmg_*` cvars do nothing and there is no damage hook, so damage can only be raised, never lowered.
+- An empty server hibernates and drops its bots; they return when someone joins.
 
 ## Code
-`addon/scripts/vscripts/mapspawn.nut` loads `hyperdm.nut` (knobs, state,
-input, stamina, speed, events and the tick), which includes
-`hyperdm_moves.nut` (dash, slide, charge, kick, double jump, dive, parry),
-`hyperdm_wall.nut` (wall run and wall jump) and `hyperdm_fx.nut` (kills,
-HYPER, glory kills, shockwaves, the HUD). Knobs sit at the top of
-`hyperdm.nut`.
+
+`addon/scripts/vscripts/mapspawn.nut` loads `hyperdm.nut`, the core: the tick, player helpers, HUD text and the feature registry. Each feature is one file with its knobs at the top and registers itself with `::HyperDM.Register`. Tests: `tests/test_enhanced.nut` against the mock in `tests/mock.nut`, and `tests/game/hyperdm_smoke.nut` on a live server.
