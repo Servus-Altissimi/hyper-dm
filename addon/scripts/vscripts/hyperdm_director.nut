@@ -4,6 +4,7 @@
 	Every = 90.0,
 	Warn = 5.0,
 	Last = 20.0,
+	NeedHumans = true,
 	Events = [ "canister", "lowgrav", "citadel", "blackout" ],
 	Titles = { canister = "SUPPLY DROP", lowgrav = "LOW GRAVITY", citadel = "CITADEL SURGE", blackout = "BLACKOUT" },
 	Voices = {
@@ -70,7 +71,7 @@ function HyperDirector::Tick(now) {
 	if (Phase == "idle") {
 		if (PhaseEnds == 0.0)
 			PhaseEnds = now + First;
-		if (now < PhaseEnds || ::HyperDM.Humans() == 0)
+		if (now < PhaseEnds || (NeedHumans && ::HyperDM.Humans() == 0))
 			return;
 		Current = Pick();
 		Phase = "warn";
