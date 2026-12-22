@@ -235,7 +235,8 @@ def soak(args):
         aside.rename(TARGET)
     local = GAME / "hl2mp/custom/zz_soak/scripts/vscripts"
     local.mkdir(parents=True, exist_ok=True)
-    (local / "hyperdm_local.nut").write_text(f"::HyperBots.WaitForHumans = false;\n::HyperBots.Fill = {args.bots};\n")
+    (local / "hyperdm_local.nut").write_text(f"::HyperBots.WaitForHumans = false;\n::HyperBots.Fill = {args.bots};\n"
+                                             "if (\"HyperDirector\" in getroottable()) {\n\t::HyperDirector.NeedHumans = false;\n\t::HyperDirector.First = 20.0;\n}\n")
     if args.stock and TARGET.exists():
         TARGET.rename(aside)
     elif not args.stock:
