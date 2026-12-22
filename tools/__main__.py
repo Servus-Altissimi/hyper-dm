@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+from tools import assets as asset_files
+
 ROOT = Path(__file__).resolve().parent.parent
 ADDON = ROOT / "addon"
 RUN = ROOT / "run"
@@ -22,7 +24,17 @@ def install(_args):
     if TARGET.exists():
         shutil.rmtree(TARGET)
     shutil.copytree(ADDON, TARGET)
+    maps = TARGET / "maps"
+    maps.mkdir(exist_ok=True)
+    listing = asset_files.res(asset_files.downloads())
+    for name in (ADDON / "cfg/hyperdm_mapcycle.txt").read_text().split():
+        (maps / f"{name}.res").write_text(listing)
     print(f"installed {TARGET}")
+
+
+def assets(args):
+    for path in asset_files.build(args.only):
+        print(f"built {path.relative_to(ROOT)}")
 
 
 def uninstall(_args):
@@ -318,6 +330,9 @@ def main():
     sub.add_parser("install").set_defaults(func=install)
     sub.add_parser("uninstall").set_defaults(func=uninstall)
     sub.add_parser("test").set_defaults(func=test)
+    p = sub.add_parser("assets")
+    p.add_argument("only", nargs="*")
+    p.set_defaults(func=assets)
     p = sub.add_parser("smoke")
     p.add_argument("--port", type=int, default=27015)
     p.set_defaults(func=smoke)
