@@ -10,6 +10,10 @@
 	JumpRange = 128.0,
 	JumpForce = 520.0,
 	JumpCooldown = 1.0,
+	SurgeForce = 2.0,
+	SurgeDamage = 35,
+	SurgeRange = 2.0,
+	Surge = false,
 	Sounds = { Punt = "weapons/physcannon/superphys_launch1.wav", Jump = "weapons/physcannon/energy_bounce1.wav" },
 
 	State = {}
@@ -49,15 +53,16 @@ function HyperGrav::Pull(p) {
 }
 
 function HyperGrav::Punt(p, s, now) {
-	local trace = Trace(p, PuntRange);
+	local trace = Trace(p, Surge ? PuntRange * SurgeRange : PuntRange);
 	local ent = Hit(trace);
 	local forward = p.EyeAngles().Forward();
+	local force = Surge ? SurgeForce : 1.0;
 	if (ent != null && ent.IsPlayer()) {
 		if (now < s.puntAt || !::HyperDM.Enemy(p, ent))
 			return;
 		s.puntAt = now + PuntCooldown;
-		ent.SetAbsVelocity(ent.GetAbsVelocity() + forward * PuntForce + Vector(0, 0, PuntLift));
-		ent.TakeDamage(PuntDamage, HyperDmg.CLUB, p);
+		ent.SetAbsVelocity(ent.GetAbsVelocity() + forward * (PuntForce * force) + Vector(0, 0, PuntLift * force));
+		ent.TakeDamage(Surge ? SurgeDamage : PuntDamage, HyperDmg.CLUB, p);
 		EmitSoundOn(Sounds.Punt, p);
 		return;
 	}
@@ -66,7 +71,7 @@ function HyperGrav::Punt(p, s, now) {
 	if (ent != null && ent.GetClassname() != "worldspawn" && ent.GetClassname().find("prop_physics") == 0)
 		return;
 	s.jumpAt = now + JumpCooldown;
-	p.SetAbsVelocity(p.GetAbsVelocity() - forward * JumpForce);
+	p.SetAbsVelocity(p.GetAbsVelocity() - forward * (JumpForce * (Surge ? 1.5 : 1.0)));
 	try { NetProps.SetPropFloat(p, "m_Local.m_flFallVelocity", 0.0); } catch (e) {}
 	EmitSoundOn(Sounds.Jump, p);
 }

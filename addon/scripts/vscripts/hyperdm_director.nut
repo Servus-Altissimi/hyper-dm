@@ -120,11 +120,11 @@ function HyperDirector::Stop_lowgrav() {
 }
 
 function HyperDirector::Start_citadel(now) {
-	Cvar("physcannon_mega_enabled", 1);
+	::HyperGrav.Surge = true;
 }
 
 function HyperDirector::Stop_citadel() {
-	Restore();
+	::HyperGrav.Surge = false;
 }
 
 function HyperDirector::Start_blackout(now) {

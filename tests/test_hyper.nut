@@ -17,6 +17,7 @@ local K = getconsttable().HyperKey;
 	::HyperIce.Blocks.clear();
 	::HyperIce.HudAt = 0.0;
 	::HyperGrav.State.clear();
+	::HyperGrav.Surge = false;
 	::HyperMotion.Tracked.clear();
 	::HyperMotion.Blasts.clear();
 	::HyperDirector.Phase = "idle";
@@ -255,6 +256,20 @@ Run({
 		p.props.m_nButtons = K.ATTACK;
 		Tick();
 		Check("cooldown", enemy.damage.len() == 1);
+	},
+
+	citadel_surge_hits_harder = function() {
+		local p = MakePlayer(1, 0, 0, 2);
+		local enemy = MakePlayer(2, 300, 0, 3);
+		Hold(p, "weapon_physcannon");
+		AimAt(Vector(300, 0, 40), enemy);
+		::HyperDirector.Start_citadel(::T.now);
+		p.props.m_nButtons = K.ATTACK;
+		Tick();
+		Check("surge reach and damage", enemy.damage.len() == 1 && enemy.damage[0].amount == ::HyperGrav.SurgeDamage);
+		Check("surge force", enemy.vel.x > ::HyperGrav.PuntForce * 1.5);
+		::HyperDirector.Stop_citadel();
+		Check("surge over", !::HyperGrav.Surge);
 	},
 
 	grav_spares_mates = function() {
