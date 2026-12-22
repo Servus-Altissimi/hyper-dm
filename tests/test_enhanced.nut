@@ -8,6 +8,9 @@ local D = getconsttable().HyperDmg;
 	::HyperDM.Userids.clear();
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
+	::HyperLook.Base = null;
+	::HyperLook.Overlay = null;
+	::HyperLook.Tonemap = null;
 	::HyperDM.LastHurt = null;
 	::HyperBots.Named.clear();
 	::HyperBots.Next = 0;
@@ -70,7 +73,11 @@ function Has(list, text) {
 
 Run({
 	features_register = function() {
-		Check("six features", ::HyperDM.Features.len() == 6);
+		local ids = [];
+		foreach (f in ::HyperDM.Features)
+			ids.append(f.Id);
+		foreach (id in [ "bots", "spawn", "feedback", "chat", "clarity", "balance", "look" ])
+			Check("registered " + id, ids.find(id) != null);
 		Check("spawn handlers collected", ::T.callbacks.player_spawn.len() >= 4);
 	},
 
@@ -335,6 +342,29 @@ Run({
 		v.health = 60;
 		::HyperDM.Heal(v, 25);
 		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
+	},
+
+	look_applies_grade_and_bloom = function() {
+		Tick();
+		local cc = ::HyperLook.Base;
+		Check("grade spawned", cc != null && cc.kv.filename == "materials/correction/" + ::HyperLook.Grade + ".raw");
+		Check("grade enabled", cc.inputs.top().input == "Enable");
+		local tm = ::HyperLook.Tonemap;
+		Check("bloom set", tm.inputs[0].input == "SetBloomScale" && tm.inputs[0].param == ::HyperLook.Bloom.tostring());
+		Tick(1.0);
+		local grades = 0;
+		foreach (e in ::T.ents)
+			if (e.cls == "color_correction" && e.valid)
+				grades++;
+		Check("spawned once", grades == 1);
+	},
+
+	look_event_overlay = function() {
+		::HyperLook.Event("hyperdm_blackout");
+		local first = ::HyperLook.Overlay;
+		Check("overlay on", first != null && first.kv.filename == "materials/correction/hyperdm_blackout.raw");
+		::HyperLook.Event(null);
+		Check("overlay faded out", first.inputs.top().input == "Disable" && ::HyperLook.Overlay == null);
 	},
 
 	no_bonus_on_kill_or_mate = function() {

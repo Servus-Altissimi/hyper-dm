@@ -11,7 +11,12 @@ function Smoke(name, ok) {
 }
 
 local H = ::HyperDM;
-Smoke("features " + H.Features.len(), H.Features.len() == 6);
+local ids = [];
+foreach (f in H.Features)
+	ids.append(f.Id);
+foreach (id in [ "bots", "spawn", "feedback", "chat", "clarity", "balance", "look" ])
+	Smoke("feature " + id, ids.find(id) != null);
+Smoke("grade active", ::HyperLook.Base != null && ::HyperLook.Base.IsValid());
 Smoke("tick running", fabs(Time() - H.LastTick) < 0.5);
 Smoke("teamplay on", H.Teamplay());
 Smoke("quota fill", Convars.GetStr("hl2mp_bot_quota_mode") == "fill");
