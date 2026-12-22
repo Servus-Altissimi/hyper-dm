@@ -1,4 +1,4 @@
-::T <- { now = 100.0, ents = [], nextIndex = 1, sounds = [], fired = [], logs = [], cvars = {}, pass = 0, fail = 0 };
+::T <- { now = 100.0, ents = [], nextIndex = 1, sounds = [], fired = [], logs = [], cvars = {}, console = [], prints = [], callbacks = {}, clientCvars = {}, pass = 0, fail = 0 };
 
 function printl(s) { ::T.logs.append(s.tostring()); }
 function Time() { return ::T.now; }
@@ -12,7 +12,33 @@ function EntFireByHandle(e, input, param, delay, activator, caller) { ::T.fired.
 function AddThinkToEnt(e, f) { e.think = f; }
 function IsPlayerABot(p) { return p.bot; }
 function TraceLineEx(t) { t.hit <- false; t.fraction <- 1.0; t.pos <- t.end; return t; }
-function __CollectGameEventCallbacks(scope) {}
+function __CollectGameEventCallbacks(scope) {
+	foreach (key, value in scope)
+		if (typeof value == "function" && key.find("OnGameEvent_") == 0) {
+			local name = key.slice(12);
+			if (!(name in ::T.callbacks))
+				::T.callbacks[name] <- [];
+			if (::T.callbacks[name].find(scope) == null)
+				::T.callbacks[name].append(scope);
+		}
+}
+function Fire(name, params) {
+	if (!(name in ::T.callbacks))
+		return;
+	foreach (scope in ::T.callbacks[name])
+		scope["OnGameEvent_" + name](params);
+}
+function EmitSoundOnClient(s, p) { ::T.sounds.append({ sound = s, ent = p, client = true }); }
+function SendToServerConsole(c) { ::T.console.append(c); }
+function SetFakeClientConVarValue(p, name, value) { p.props["cvar_" + name] <- value; }
+function ClientPrint(p, kind, text) { ::T.prints.append({ ent = p, text = text }); }
+function RandomInt(a, b) { return a; }
+function EntIndexToHScript(i) {
+	foreach (e in ::T.ents)
+		if (e.index == i && e.valid)
+			return e;
+	return null;
+}
 function IncludeScript(name, scope = null) { dofile("../addon/scripts/vscripts/" + name + ".nut"); }
 function GetPlayerFromUserID(id) {
 	foreach (e in ::T.ents)
@@ -45,7 +71,7 @@ class QAngle {
 class Ent {
 	cls = ""; index = 0; origin = null; vel = null; angles = null; props = null; kv = null; inputs = null; damage = null;
 	health = 100; team = 0; alive = true; bot = false; userid = 0; valid = true; owner = null;
-	gravity = 1.0; friction = 1.0; move = 2; scope = null; think = null; parent = null;
+	gravity = 1.0; friction = 1.0; move = 2; scope = null; think = null; parent = null; model = "";
 
 	constructor(c) {
 		cls = c; index = ::T.nextIndex++; origin = Vector(); vel = Vector(); angles = QAngle();
@@ -66,6 +92,13 @@ class Ent {
 	function SetAbsVelocity(v) { vel = Vector(v.x, v.y, v.z); }
 	function SetPhysVelocity(v) { vel = Vector(v.x, v.y, v.z); }
 	function SetAbsAngles(a) { angles = QAngle(a.x, a.y, a.z); }
+	function GetAbsAngles() { return QAngle(angles.x, angles.y, angles.z); }
+	function SnapEyeAngles(a) { angles = QAngle(a.x, a.y, a.z); }
+	function SetAbsOrigin(v) { origin = Vector(v.x, v.y, v.z); }
+	function EyePosition() { return GetOrigin() + Vector(0, 0, 64); }
+	function SetModel(m) { model = m; }
+	function KeyValueFromInt(k, v) { kv[k] <- v; }
+	function KeyValueFromFloat(k, v) { kv[k] <- v; }
 	function EyeAngles() { return QAngle(angles.x, angles.y, angles.z); }
 	function GetHealth() { return health; }
 	function SetHealth(h) { health = h; }
@@ -85,9 +118,12 @@ class Ent {
 	function _tostring() { return cls + "#" + index; }
 }
 
-function MakePlayer(userid, x = 0.0, y = 0.0) {
+function MakePlayer(userid, x = 0.0, y = 0.0, team = 0, bot = false) {
 	local p = Ent("player");
 	p.userid = userid;
+	p.team = team;
+	p.bot = bot;
+	p.props.m_szNetname <- "player" + userid;
 	p.origin = Vector(x, y, 0);
 	p.props.m_fFlags <- 1;
 	p.props.m_nButtons <- 0;
@@ -104,11 +140,15 @@ class NetPropsClass {
 	function SetPropFloat(e, n, v) { e.props[n] <- v; }
 	function SetPropEntity(e, n, v) { e.props[n] <- v; }
 	function SetPropVector(e, n, v) { e.props[n] <- v; }
+	function GetPropString(e, n) { return Get(e, n, ""); }
+	function GetPropEntity(e, n) { return Get(e, n, null); }
 }
 ::NetProps <- NetPropsClass();
 
 class ConvarsClass {
 	function GetBool(n) { return (n in ::T.cvars) && ::T.cvars[n]; }
+	function GetInt(n) { return (n in ::T.cvars) ? ::T.cvars[n].tointeger() : 0; }
+	function GetClientConvarValue(n, i) { return (i + ":" + n) in ::T.clientCvars ? ::T.clientCvars[i + ":" + n] : ""; }
 }
 ::Convars <- ConvarsClass();
 
@@ -154,11 +194,12 @@ function Reset() {
 	::T.sounds.clear();
 	::T.fired.clear();
 	::T.cvars.clear();
-	::HyperDM.State.clear();
-	::HyperDM.Shocks.clear();
-	::HyperDM.Hud = null;
-	::HyperDM.LastTick = 0.0;
-	::HyperDM.HudAt = 0.0;
+	::T.console.clear();
+	::T.prints.clear();
+	::T.clientCvars.clear();
+	if ("Resets" in getroottable())
+		foreach (reset in ::Resets)
+			reset();
 }
 
 function Check(name, ok) {
