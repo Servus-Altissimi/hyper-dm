@@ -1,10 +1,11 @@
-enum HyperKey { ATTACK = 1, JUMP = 2, DUCK = 4, FORWARD = 8, BACK = 16, USE = 32, MOVELEFT = 512, MOVERIGHT = 1024, ATTACK2 = 2048, RELOAD = 8192, ALT2 = 32768, SPEED = 131072 }
-enum HyperTeam { UNASSIGNED = 0, SPECTATOR = 1, COMBINE = 2, REBELS = 3 }
-enum HyperDmg { BULLET = 2, BLAST = 64, CLUB = 128, SHOCK = 256 }
+enum HyperKey { ATTACK = 1, FORWARD = 8, BACK = 16, MOVELEFT = 512, MOVERIGHT = 1024, ATTACK2 = 2048, RELOAD = 8192 }
+enum HyperTeam { SPECTATOR = 1, COMBINE = 2, REBELS = 3 }
+enum HyperDmg { BULLET = 2, CLUB = 128, SHOCK = 256 }
+enum HyperMask { BRUSH = 16395, SHOT = 1174421507 }
 
 ::HyperDM <- {
-	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look",
-	          "hyperdm_ice", "hyperdm_grav", "hyperdm_motion", "hyperdm_director", "hyperdm_bounty" ],
+	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",
+	          "hyperdm_matter", "hyperdm_grav", "hyperdm_gluon", "hyperdm_props", "hyperdm_motion", "hyperdm_dash", "hyperdm_loot", "hyperdm_tau", "hyperdm_portal", "hyperdm_prize", "hyperdm_ak", "hyperdm_draw", "hyperdm_stick", "hyperdm_through", "hyperdm_supply", "hyperdm_death", "hyperdm_hud", "hyperdm_win", "hyperdm_sound", "hyperdm_skins" ],
 
 	TickDelay = -1,
 	HudX = -1.0,
@@ -12,6 +13,7 @@ enum HyperDmg { BULLET = 2, BLAST = 64, CLUB = 128, SHOCK = 256 }
 	HudColor = "225 215 195",
 
 	Features = [],
+	Roster = null,
 	Userids = {},
 	Texts = {},
 	Health = {},
@@ -45,18 +47,30 @@ function HyperDM::Tick() {
 	local dt = now - LastTick;
 	LastDelta = (dt <= 0.0 || dt > 0.25) ? 0.015 : dt;
 	LastTick = now;
+	// Nobody comes or goes during a tick.
+	Roster = List();
+	// Kits and chargers heal without telling.
+	foreach (p in Roster)
+		Health[p.entindex()] <- p.GetHealth();
 	foreach (feature in Features)
 		if ("Tick" in feature)
 			try { feature.Tick(now); } catch (e) { Log("tick failed in " + feature.Id + ": " + e); }
+	Roster = null;
 	return TickDelay;
 }
 
 function HyperDM::Players() {
+	return Roster == null ? List() : Roster;
+}
+
+function HyperDM::List() {
 	local list = [];
-	local p = null;
-	while ((p = Entities.FindByClassname(p, "player")) != null)
-		if (p.IsValid())
+	// Players have the first entity numbers; searching the map for them costs a slow server its frame.
+	for (local i = 1; i <= MaxClients(); i++) {
+		local p = PlayerInstanceFromIndex(i);
+		if (p != null && p.IsValid())
 			list.append(p);
+	}
 	return list;
 }
 
@@ -86,6 +100,10 @@ function HyperDM::Enemy(p, other) {
 	return other != null && other != p && Playing(other) && !Mate(p, other);
 }
 
+function HyperDM::Headshot(p) {
+	return NetProps.GetPropInt(p, "m_LastHitGroup") == 1;
+}
+
 function HyperDM::Name(p) {
 	try { return NetProps.GetPropString(p, "m_szNetname"); } catch (e) { return "player"; }
 }
@@ -98,14 +116,6 @@ function HyperDM::Userid(p) {
 function HyperDM::FromUserid(userid) {
 	local p = GetPlayerFromUserID(userid);
 	return (p != null && p.IsValid()) ? p : null;
-}
-
-function HyperDM::Flat(v) {
-	local f = Vector(v.x, v.y, 0);
-	if (f.Length() < 0.001)
-		return Vector(1, 0, 0);
-	f.Norm();
-	return f;
 }
 
 function HyperDM::Hurt(params) {
