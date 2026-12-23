@@ -304,18 +304,6 @@ function HyperChat::Most(counts) {
 	return best;
 }
 
-// Everyone picks what comes after a finished match; without votes the map cycle goes on.
-function HyperChat::VoteNext(seconds) {
-	if (Vote != null && Vote.target != null)
-		return;
-	local maps = DrawMaps();
-	StartVote("NEXT MAP", maps.map(@(name) ::HyperChat.MapTitle(name)), null, function(counts) {
-		local best = Most(counts);
-		if (counts[best] > 0)
-			SendToServerConsole("nextlevel " + maps[best]);
-	}.bindenv(this), seconds);
-}
-
 function HyperChat::StartMapVote() {
 	local maps = DrawMaps();
 	local options = [ "stay" ];
@@ -401,8 +389,8 @@ function HyperChat::VoteKick(p, words) {
 	ShowVote(Time());
 }
 
-function HyperChat::StartVote(title, options, target, done, seconds = null) {
-	Vote = { title = title, options = options, target = target, done = done, ballots = {}, ends = Time() + (seconds == null ? VoteTime : seconds) };
+function HyperChat::StartVote(title, options, target, done) {
+	Vote = { title = title, options = options, target = target, done = done, ballots = {}, ends = Time() + VoteTime };
 	ShowVote(Time());
 }
 

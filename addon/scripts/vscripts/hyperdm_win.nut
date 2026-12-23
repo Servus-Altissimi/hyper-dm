@@ -235,7 +235,6 @@ function HyperWin::Finish(now) {
 	::HyperClarity.ScanAt = now + 1000.0;
 	foreach (id, entry in clone ::HyperClarity.Marked)
 		::HyperClarity.Unmark(id);
-	::HyperChat.VoteNext(Lasts - 0.5);
 	::HyperDM.Log("match over: " + Winner);
 }
 
