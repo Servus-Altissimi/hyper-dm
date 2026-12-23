@@ -1,0 +1,46 @@
+// MATERIALIZER
+
+WeaponData
+{
+	"printname"			"MATERIALIZER"
+	"viewmodel"			"models/weapons/v_superphyscannon.mdl"
+	"playermodel"		"models/weapons/w_physics.mdl"
+	"anim_prefix"		"physgun"
+	"bucket"			"3"
+	"bucket_position"	"4"
+
+	"clip_size"			"100"
+	"default_clip"		"100"
+	"primary_ammo"		"357"
+	"secondary_ammo"	"None"
+
+	"weight"			"20"
+	"item_flags"		"7"
+
+	TextureData
+	{
+		"weapon"
+		{
+			"font"		"HyperIcons"
+			"character"	"c"
+		}
+		"weapon_s"
+		{
+			"font"		"HyperIconsSelected"
+			"character"	"c"
+		}
+		"weapon_small"
+		{
+			"font"		"HyperIconsSmall"
+			"character"	"c"
+		}
+		"ammo"
+		{
+			"font"		"WeaponIconsSmall"
+			"character"	"q"
+		}
+		"crosshair"
+		{
+		}
+	}
+}
