@@ -371,7 +371,7 @@ Run({
 		Fire("player_say", { userid = 2, text = "2" });
 		Fire("player_say", { userid = 3, text = "1" });
 		Tick();
-		Check("changelevel once all have voted", ::T.console.find("changelevel " + ::HyperChat.MapFile(::HyperChat.Maps[0])) != null);
+		Check("changelevel once all have voted", ::T.console.find("changelevel " + ::HyperChat.Maps[0]) != null);
 		Check("vote closed", ::HyperChat.Vote == null);
 	},
 

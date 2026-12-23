@@ -8,7 +8,8 @@
 		rebels = [ "male_01", "male_02", "male_03", "male_04", "male_05", "male_06", "male_07", "male_08", "male_09",
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
-	Maps = [ "lockdown", "overwatch", "powerhouse", "resistance", "runoff", "steamlab", "underpass" ],
+	// As in hyperdm_mapcycle.txt. Players see what follows the version.
+	Maps = [ "hyper1_lockdown", "hyper1_overwatch", "hyper1_powerhouse", "hyper1_resistance", "hyper2_runoff", "hyper1_steamlab", "hyper1_underpass" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,
@@ -285,16 +286,14 @@ function HyperChat::RockTheVote(p) {
 		StartMapVote();
 }
 
-// The server's maps have one prefix, which changes with every version of them.
-function HyperChat::MapFile(name) {
-	local now = GetMapName();
-	return now.slice(0, now.find("_") + 1) + name;
+function HyperChat::MapTitle(name) {
+	return name.slice(name.find("_") + 1);
 }
 
 function HyperChat::DrawMaps() {
 	local pool = [];
 	foreach (name in Maps)
-		if (MapFile(name) != GetMapName())
+		if (name != GetMapName())
 			pool.append(name);
 	local maps = [];
 	while (maps.len() < VoteChoices && pool.len() > 0)
@@ -315,17 +314,18 @@ function HyperChat::VoteNext(seconds) {
 	if (Vote != null && Vote.target != null)
 		return;
 	local maps = DrawMaps();
-	StartVote("NEXT MAP", maps, null, function(counts) {
+	StartVote("NEXT MAP", maps.map(@(name) ::HyperChat.MapTitle(name)), null, function(counts) {
 		local best = Most(counts);
 		if (counts[best] > 0)
-			SendToServerConsole("nextlevel " + MapFile(maps[best]));
+			SendToServerConsole("nextlevel " + maps[best]);
 	}.bindenv(this), seconds);
 }
 
 function HyperChat::StartMapVote() {
 	local maps = DrawMaps();
 	local options = [ "stay" ];
-	options.extend(maps);
+	foreach (name in maps)
+		options.append(MapTitle(name));
 	MapVoted = true;
 	Rtv.clear();
 	StartVote("VOTE", options, null, function(counts) {
@@ -334,8 +334,8 @@ function HyperChat::StartMapVote() {
 			::HyperChat.TellAll("Staying on this map.");
 			return;
 		}
-		::HyperChat.TellAll("Next map: " + maps[best - 1]);
-		SendToServerConsole("changelevel " + MapFile(maps[best - 1]));
+		::HyperChat.TellAll("Next map: " + MapTitle(maps[best - 1]));
+		SendToServerConsole("changelevel " + maps[best - 1]);
 	}.bindenv(this));
 }
 

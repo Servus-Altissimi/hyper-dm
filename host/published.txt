@@ -12,6 +12,7 @@ e1e5a7a13fcaea33 maps/hyper1_resistance.bsp
 7f1071417034c5d9 maps/hyper1_runoff.bsp
 9624418e094e7ff1 maps/hyper1_steamlab.bsp
 eade39b20272aa69 maps/hyper1_underpass.bsp
+41b0a72bb19dbd91 maps/hyper2_runoff.bsp
 b963f00502faea3c materials/correction/hyperdm_clarity.raw
 d59e12b0ac7813ca materials/correction/hyperdm_hyper.raw
 f308b1c5b2403bc7 materials/correction/hyperdm_teal.raw

@@ -92,6 +92,8 @@ def stale(files):
 
 def public(_args):
     """Builds the public server's mod in run/public, and in run/public/dl the files its players download."""
+    if unknown := [name for name in MAPS if name not in (ADDON / "scripts/vscripts/hyperdm_chat.nut").read_text()]:
+        sys.exit("the votes in hyperdm_chat.nut miss " + ", ".join(unknown))
     out = RUN / "public"
     if out.exists():
         shutil.rmtree(out)

@@ -2,6 +2,6 @@ hyper1_lockdown
 hyper1_overwatch
 hyper1_powerhouse
 hyper1_resistance
-hyper1_runoff
+hyper2_runoff
 hyper1_steamlab
 hyper1_underpass
