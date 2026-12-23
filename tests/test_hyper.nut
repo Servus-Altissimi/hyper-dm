@@ -1756,7 +1756,7 @@ Run({
 		Check("resistance", W.Winner == "resistance" && p.overlay == ::HyperHud.Material + "win_resistance");
 		::HyperHud.Arc(p, Vector(100, 0, 0));
 		Check("no hit hides the title", p.overlay == ::HyperHud.Material + "win_resistance");
-		Check("music for the human alone", ::T.sounds.filter(@(i, s) s.sound == W.Music && s.ent == p).len() == 1 && ::T.sounds.filter(@(i, s) s.ent == bot).len() == 0);
+		Check("music for the human alone", ::T.sounds.filter(@(i, s) s.sound == W.Music.resistance && s.ent == p).len() == 1 && ::T.sounds.filter(@(i, s) s.ent == bot).len() == 0);
 		Check("one camera, for the human", Count("point_viewcontrol") == 1);
 		Check("nobody moves or dies", (p.GetFlags() & 64) && (bot.GetFlags() & 64) && bot.props.m_takedamage == 0);
 		Check("not over yet", Count("game_end") == 0);

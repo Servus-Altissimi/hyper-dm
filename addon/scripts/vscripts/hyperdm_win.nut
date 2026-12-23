@@ -12,7 +12,7 @@ const FROZEN = 64;
 	// The most bodies compared for the worst spot.
 	Sample = 40,
 	Lasts = 8.0,
-	Music = "#music/hl2_song23_suitsong3.mp3",
+	Music = { combine = "#music/hl2_song20_submix0.mp3", resistance = "#music/hl2_song23_suitsong3.mp3", draw = "#music/hl2_song23_suitsong3.mp3" },
 	Hit = "ambient/atmosphere/cave_hit4.wav",
 	FadeIn = 0.9,
 	Every = 0.25,
@@ -44,8 +44,9 @@ const FROZEN = 64;
 }
 
 function HyperWin::Precache() {
-	foreach (sound in [ Music, Hit ])
-		PrecacheSound(sound);
+	PrecacheSound(Hit);
+	foreach (song in Music)
+		PrecacheSound(song);
 }
 
 // To this player alone, equally loud wherever the camera is.
@@ -190,7 +191,7 @@ function HyperWin::Film(p, spot) {
 	ScreenFade(p, 0, 0, 0, 255, FadeIn, 0.1, 1 | 16);
 	p.SetScriptOverlayMaterial(::HyperHud.Material + "win_" + Winner);
 	Play(p, Hit, 6, 0.5);
-	Play(p, Music, 0, 0.9);
+	Play(p, Music[Winner], 0, 0.9);
 }
 
 function HyperWin::Zoom(p, now) {
