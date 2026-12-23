@@ -1,7 +1,7 @@
-dm_lockdown
-dm_overwatch
-dm_powerhouse
-dm_resistance
-dm_runoff
-dm_steamlab
-dm_underpass
+hyper1_lockdown
+hyper1_overwatch
+hyper1_powerhouse
+hyper1_resistance
+hyper1_runoff
+hyper1_steamlab
+hyper1_underpass
