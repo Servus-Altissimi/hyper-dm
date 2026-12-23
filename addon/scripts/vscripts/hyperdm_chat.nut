@@ -59,9 +59,7 @@ function HyperChat::Tell(p, text) {
 }
 
 function HyperChat::ModelPath(name) {
-	if (Models.combine.find(name) != null || ::HyperSkins.Has(name))
-		return "models/" + name + ".mdl";
-	return "models/humans/group03/" + name + ".mdl";
+	return (Models.rebels.find(name) != null ? "models/humans/group03/" : "models/") + name + ".mdl";
 }
 
 function HyperChat::ModelsFor(p) {
