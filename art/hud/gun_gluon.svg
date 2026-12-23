@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 370">
+  <style>
+    .part { fill: #fff; stroke: #000; stroke-width: 10 }
+    .line { fill: none; stroke: #000; stroke-width: 5 }
+    .rod { fill: none; stroke: #000; stroke-width: 24 }
+    .core { fill: none; stroke: #fff; stroke-width: 10 }
+    path { stroke-linejoin: round; stroke-linecap: round }
+    .rod, .core { stroke-linecap: butt }
+  </style>
+  <path class="rod" style="stroke-width: 88" d="M520 128H600C680 128 660 200 740 200H880"/>
+  <path class="core" style="stroke-width: 68" d="M520 128H600C680 128 660 200 740 200H880"/>
+  <path class="line" style="stroke-width: 70; stroke-dasharray: 5 15; stroke-linecap: butt" d="M520 128H600C680 128 660 200 740 200H880"/>
+  <path class="part" d="M858 152h22v96h-22z"/>
+  <path class="part" d="M466 206l78 0 12 22v112l-14 18h-52l-14-18V240z"/>
+  <path class="line" d="M494 246h44M494 268h44M494 290h44M494 312h44"/>
+  <path class="part" d="M236 84h118v88H236z"/>
+  <path class="line" d="M252 84v88M338 84v88"/>
+  <path class="part" d="M282 10h26v176h-26z"/>
+  <path class="line" d="M282 34h26M282 58h26"/>
+  <path class="part" d="M130 36l78 12 38 34v92l-38 34-78 12z"/>
+  <path class="line" d="M130 92l68 6v60l-68 6M208 48v160"/>
+  <path class="part" d="M160 122h26v12h-26z"/>
+  <path class="part" d="M20 26h118v204H20z"/>
+  <path class="part" d="M34 100h84v56H34z"/>
+  <path class="line" d="M34 50h84v22H34zM34 184h84v22H34z"/>
+  <path class="part" d="M350 44h104v168H350z"/>
+  <path class="line" d="M366 68h72M366 84h72M366 100h72M366 172h72"/>
+  <path class="line" d="M372 120h60v32h-60z"/>
+  <path class="part" d="M450 58h28v142h-28z"/>
+  <path class="part" d="M476 50h54v158h-54z"/>
+  <path class="line" d="M494 66v126M512 66v126"/>
+</svg>

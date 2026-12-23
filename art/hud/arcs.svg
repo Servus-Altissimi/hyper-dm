@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+  <rect id="screen" width="1024" height="512" fill="#000000"/>
+  <g id="front">
+    <path d="M 425.62 45.04 A 252.56 224.5 0 0 1 598.38 45.04" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="frontright">
+    <path d="M 618.74 52.53 A 252.56 224.5 0 0 1 740.90 161.12" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="right">
+    <path d="M 749.34 179.22 A 252.56 224.5 0 0 1 749.34 332.78" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="backright">
+    <path d="M 740.90 350.88 A 252.56 224.5 0 0 1 618.74 459.47" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="back">
+    <path d="M 598.38 466.96 A 252.56 224.5 0 0 1 425.62 466.96" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="backleft">
+    <path d="M 405.26 459.47 A 252.56 224.5 0 0 1 283.10 350.88" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="left">
+    <path d="M 274.66 332.78 A 252.56 224.5 0 0 1 274.66 179.22" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+  <g id="frontleft">
+    <path d="M 283.10 161.12 A 252.56 224.5 0 0 1 405.26 52.53" fill="none" stroke="#d72d23" stroke-width="12"/>
+  </g>
+</svg>

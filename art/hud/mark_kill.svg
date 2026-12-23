@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+  <rect id="screen" width="1024" height="512" fill="#000000"/>
+  <g id="kill">
+    <path transform="translate(512 256) scale(1.125 1)" d="M12 12L38 38M-12 12L-38 38M-12 -12L-38 -38M12 -12L38 -38" stroke="#d72d23" stroke-width="9"/>
+  </g>
+</svg>
