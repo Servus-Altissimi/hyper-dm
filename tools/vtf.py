@@ -120,8 +120,9 @@ def write(path, image, fade=1.0, mips=True):
     """
     fmt = I8 if image.ndim == 2 else BGRA8888 if image.shape[2] == 4 else BGR888
     levels = [image]
-    while mips and levels[-1].shape[0] > 1:
+    while mips and max(levels[-1].shape[:2]) > 1:
         a = levels[-1].astype(np.float32)
+        a = np.repeat(np.repeat(a, 1 + (a.shape[0] == 1), 0), 1 + (a.shape[1] == 1), 1)
         levels.append(((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4 * fade + 128 * (1 - fade) + 0.5).astype(np.uint8))
     tall, wide = image.shape[:2]
     header = struct.pack("<4s3I2HI2H4x3f4xfiBiBBH", b"VTF\0", 7, 2, 80, wide, tall, 0x2010 if fmt == BGRA8888 else 0x10, 1, 0, 0.5, 0.5, 0.5, 1.0, fmt, len(levels), -1, 0, 0, 1)
