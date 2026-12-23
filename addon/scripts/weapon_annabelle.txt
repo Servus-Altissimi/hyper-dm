@@ -1,0 +1,46 @@
+// TAU CANNON
+
+WeaponData
+{
+	"printname"			"TAU CANNON"
+	"viewmodel"			"models/hyperdm/v_tau2.mdl"
+	"playermodel"		"models/hyperdm/w_tau2.mdl"
+	"anim_prefix"		"shotgun"
+	"bucket"			"3"
+	"bucket_position"	"2"
+
+	"clip_size"			"100"
+	"default_clip"		"100"
+	"primary_ammo"		"357"
+	"secondary_ammo"	"None"
+
+	"weight"			"20"
+	"item_flags"		"7"
+
+	TextureData
+	{
+		"weapon"
+		{
+			"font"		"HyperIcons"
+			"character"	"a"
+		}
+		"weapon_s"
+		{
+			"font"		"HyperIconsSelected"
+			"character"	"a"
+		}
+		"weapon_small"
+		{
+			"font"		"HyperIconsSmall"
+			"character"	"a"
+		}
+		"ammo"
+		{
+			"font"		"WeaponIconsSmall"
+			"character"	"q"
+		}
+		"crosshair"
+		{
+		}
+	}
+}
