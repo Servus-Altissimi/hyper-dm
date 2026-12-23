@@ -1,0 +1,46 @@
+services:
+  web:
+    image: nginx:1.27-alpine
+    container_name: hyperlyfe
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./dl:/usr/share/nginx/dl/dl:ro
+      - ./dl.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [coolify]
+    labels:
+      traefik.enable: "true"
+      traefik.http.middlewares.hyperlyfe-https.redirectscheme.scheme: https
+      traefik.http.routers.hyperlyfe-http.entryPoints: http
+      traefik.http.routers.hyperlyfe-http.rule: Host(`hyperlyfe.hs.vc`)
+      traefik.http.routers.hyperlyfe-http.middlewares: hyperlyfe-https
+      # The game fetches its files over plain http.
+      traefik.http.routers.hyperlyfe-dl.entryPoints: http
+      traefik.http.routers.hyperlyfe-dl.rule: Host(`hyperlyfe.hs.vc`) && PathPrefix(`/dl/`)
+      traefik.http.routers.hyperlyfe.entryPoints: https
+      traefik.http.routers.hyperlyfe.rule: Host(`hyperlyfe.hs.vc`)
+      traefik.http.routers.hyperlyfe.tls: "true"
+      traefik.http.routers.hyperlyfe.tls.certresolver: letsencrypt
+      traefik.http.services.hyperlyfe.loadbalancer.server.port: "80"
+  # The public server runs on the phone (phone/); this one starts only with --profile game.
+  game:
+    profiles: [game]
+    build: ./game
+    container_name: hyperlyfe-game
+    restart: unless-stopped
+    init: true
+    # The box is busy, and a game server that has to wait stutters.
+    cpu_shares: 8192
+    environment:
+      RCON_PASSWORD: ${RCON_PASSWORD}
+    ports:
+      - 27015:27015/udp
+      - 127.0.0.1:27015:27015/tcp
+    volumes:
+      - game:/game
+      - ./mod:/mod:ro
+volumes:
+  game:
+networks:
+  coolify:
+    external: true

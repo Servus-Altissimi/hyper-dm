@@ -1,0 +1,11 @@
+@font-face { font-family: Poppins; src: url(poppins-700.woff); font-weight: 700 }
+
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { min-height: 100vh; padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0c1a1c; color: #e1d7c3; font: 700 22px/1.4 Poppins, sans-serif; text-align: center }
+h1 { width: 100%; max-width: 380px; line-height: 0 }
+img { width: 100% }
+b { color: #ffb03c }
+section { width: 100%; max-width: 680px; font-size: 14px }
+h2 { margin-bottom: 8px; color: #ffb03c; font-size: 16px }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; text-align: left }
+dt { color: #40d0c0 }
