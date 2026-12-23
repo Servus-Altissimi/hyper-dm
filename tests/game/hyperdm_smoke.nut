@@ -14,7 +14,7 @@ local H = ::HyperDM;
 local ids = [];
 foreach (f in H.Features)
 	ids.append(f.Id);
-foreach (id in [ "bots", "spawn", "feedback", "chat", "clarity", "balance", "look" ])
+foreach (id in [ "bots", "spawn", "feedback", "chat", "clarity", "balance", "look", "fx" ])
 	Smoke("feature " + id, ids.find(id) != null);
 Smoke("grade active", ::HyperLook.Base != null && ::HyperLook.Base.IsValid());
 Smoke("tick running", fabs(Time() - H.LastTick) < 0.5);
@@ -34,21 +34,20 @@ Smoke("bots labelled " + labelled + " of " + bots.len(), labelled == bots.len())
 
 local marked = 0;
 foreach (p in bots)
-	if (p.entindex() in ::HyperClarity.Marked && ::HyperClarity.Marked[p.entindex()].sprite.IsValid())
+	if (p.entindex() in ::HyperClarity.Marked && ::HyperClarity.Marked[p.entindex()].outline.IsValid())
 		marked++;
-Smoke("team markers " + marked + " of " + bots.len(), marked == bots.len());
+Smoke("team outlines " + marked + " of " + bots.len(), marked == bots.len());
 
 local a = bots[0];
 local before = NetProps.GetPropInt(a, "m_iDefaultFOV");
 ::HyperChat.Command(a, "!fov 105");
-Smoke("fov command", NetProps.GetPropInt(a, "m_iDefaultFOV") == 105);
+Smoke("fov command", NetProps.GetPropInt(a, "m_iDefaultFOV") == 90 && NetProps.GetPropInt(a, "m_iFOV") == 105);
 ::HyperChat.Command(a, "!fov " + (before > 0 ? before : 90));
 
 local spot = a.GetOrigin() + Vector(0, 0, 300);
 local bolt = SpawnEntityFromTable("crossbow_bolt", { origin = spot });
-::HyperClarity.ScanAt = 0.0;
-::HyperClarity.Tick(Time());
-Smoke("bolt trail", bolt.entindex() in ::HyperClarity.Seen && ::HyperClarity.Seen[bolt.entindex()].trail.IsValid());
+::HyperFx.Track();
+Smoke("bolt trail", bolt.entindex() in ::HyperFx.Tracked && ::HyperFx.Tracked[bolt.entindex()].ent == bolt);
 bolt.Kill();
 
 ::HyperSpawn.Protect(a, Time());

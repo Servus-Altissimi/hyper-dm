@@ -9,7 +9,6 @@ local D = getconsttable().HyperDmg;
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
 	::HyperLook.Base = null;
-	::HyperLook.Overlay = null;
 	::HyperLook.Tonemap = null;
 	::HyperDM.LastHurt = null;
 	::HyperBots.Named.clear();
@@ -19,14 +18,18 @@ local D = getconsttable().HyperDmg;
 	::HyperBots.RampAt = 0.0;
 	::HyperSpawn.Pending.clear();
 	::HyperSpawn.Guarded.clear();
-	::HyperFeedback.Dealt.clear();
 	::HyperFeedback.HitAt.clear();
-	foreach (t in [ ::HyperChat.Fov, ::HyperChat.Model, ::HyperChat.Seen, ::HyperChat.Deaths, ::HyperChat.Rtv ])
+	foreach (t in [ ::HyperChat.Fov, ::HyperChat.Model, ::HyperChat.Seen, ::HyperChat.Rtv, ::HyperChat.Called ])
 		t.clear();
 	::HyperChat.Vote = null;
-	::HyperClarity.Seen.clear();
+	::HyperChat.MapVoted = false;
+	::HyperFx.Tracked.clear();
+	::HyperFx.Clips.clear();
+	::HyperFx.Lights.clear();
+	::HyperFx.ScanAt = 0.0;
 	::HyperClarity.Marked.clear();
 	::HyperClarity.ScanAt = 0.0;
+	::HyperCorpse.Bodies.clear();
 } ];
 
 function Spawn(p) {
@@ -64,6 +67,16 @@ function Sounds(p, sound) {
 	return n;
 }
 
+function Ragdoll(p) {
+	p.model = "models/humans/group03/male_07.mdl";
+	p.props.m_hRagdoll <- SpawnEntityFromTable("hl2mp_ragdoll", {});
+}
+
+function Dead(p) {
+	Ragdoll(p);
+	return ::HyperCorpse.Make(p);
+}
+
 function Has(list, text) {
 	foreach (line in list)
 		if (line.find(text) != null)
@@ -76,7 +89,7 @@ Run({
 		local ids = [];
 		foreach (f in ::HyperDM.Features)
 			ids.append(f.Id);
-		foreach (id in [ "bots", "spawn", "feedback", "chat", "clarity", "balance", "look" ])
+		foreach (id in [ "bots", "spawn", "feedback", "chat", "clarity", "balance", "look", "fx" ])
 			Check("registered " + id, ids.find(id) != null);
 		Check("spawn handlers collected", ::T.callbacks.player_spawn.len() >= 4);
 	},
@@ -110,14 +123,29 @@ Run({
 	bots_ramp_one_at_a_time = function() {
 		local human = MakePlayer(1);
 		Tick();
-		Check("first bot", ::HyperBots.Quota == 1);
+		Check("first bot beside the human", ::HyperBots.Quota == 2);
+		Check("bot timer reset", ::T.console.find("hl2mp_bot_add") != null);
 		Tick(1.0);
-		Check("not yet", ::HyperBots.Quota == 1);
-		for (local i = 0; i < 20; i++)
+		Check("not yet", ::HyperBots.Quota == 2);
+		for (local i = 0; i < ::HyperBots.Fill; i++)
 			Tick(::HyperBots.RampEvery);
 		Check("up to the fill", ::HyperBots.Quota == ::HyperBots.Fill);
 		Fire("player_disconnect", { userid = 1 });
 		Check("back to empty when the last human leaves", ::HyperBots.Quota == 0 && ::T.console.top() == "hl2mp_bot_quota 0");
+	},
+
+	bot_names_stay_unique = function() {
+		for (local i = 1; i <= ::HyperBots.Fill; i++)
+			MakePlayer(i, 0, 0, 2, true);
+		Tick(2.0);
+		Fire("player_disconnect", { userid = 3 });
+		::T.ents[2].valid = false;
+		MakePlayer(99, 0, 0, 2, true);
+		Tick(2.0);
+		local seen = {};
+		foreach (name in ::HyperBots.Named)
+			seen[name] <- true;
+		Check("every bot has its own name", ::HyperBots.Named.len() == ::HyperBots.Fill && seen.len() == ::HyperBots.Fill);
 	},
 
 	bots_wait_for_humans = function() {
@@ -125,6 +153,64 @@ Run({
 		Tick();
 		Tick(::HyperBots.RampEvery + 1.0);
 		Check("no ramp without humans", ::HyperBots.Quota == 0);
+	},
+
+	dead_bots_even_the_teams = function() {
+		::T.cvars.mp_teamplay <- true;
+		local dead = [];
+		for (local i = 1; i <= 4; i++) {
+			local bot = MakePlayer(i, 0, 0, 2, true);
+			bot.alive = false;
+			bot.props.m_lifeState <- 2;
+			dead.append(bot);
+		}
+		MakePlayer(5, 0, 0, 3);
+		MakePlayer(6, 0, 0, 1);
+		Check("spectators do not count", ::HyperBots.Lead(2) == 3);
+		Tick();
+		Check("the model moves too", dead[0].props.cvar_cl_playermodel == "models/humans/group03/male_01.mdl");
+		Check("one bot moved", dead[0].team == 3 && dead[1].team == 2 && dead[2].team == 2 && dead[3].team == 2);
+		dead[1].alive = false;
+		dead[1].props.m_lifeState = 2;
+		Tick();
+		Check("a lead of one is left alone", dead[1].team == 2 && ::HyperBots.Lead(2) == 1);
+	},
+
+	bots_respawned_outside_their_ai = function() {
+		local bot = MakePlayer(5, 0, 0, 2, true);
+		local human = MakePlayer(6, 0, 0, 3);
+		bot.alive = false;
+		bot.props.m_lifeState <- 1;
+		human.alive = false;
+		human.props.m_lifeState <- 2;
+		Tick();
+		Check("dying bot left alone", !bot.alive);
+		bot.props.m_lifeState = 2;
+		Tick();
+		Check("dead bot respawned by script", bot.alive && ::T.fired.top().input == "DispatchSpawn" && ::T.fired.top().ent == bot);
+		Check("humans keep their own respawn", !human.alive);
+	},
+
+	switching_teams_costs_no_point = function() {
+		local bot = MakePlayer(1);
+		bot.bot = true;
+		bot.team = 3;
+		bot.props.m_iFrags <- -1;
+		local team = Ent("team_manager");
+		team.props.m_iTeamNum <- 3;
+		team.props.m_iScore <- 4;
+		::HyperBots.Switched.clear();
+		::HyperBots.OnGameEvent_player_team({ userid = bot.userid });
+		::HyperBots.OnGameEvent_player_death({ userid = bot.userid, attacker = bot.userid });
+		bot.team = 2;
+		::HyperBots.Repay();
+		Check("point back", team.props.m_iScore == 5 && bot.props.m_iFrags == 0);
+		::T.now += 5.0;
+		bot.team = 3;
+		bot.props.m_iFrags = -1;
+		::HyperBots.OnGameEvent_player_death({ userid = bot.userid, attacker = bot.userid });
+		::HyperBots.Repay();
+		Check("later suicides count", team.props.m_iScore == 5 && bot.props.m_iFrags == -1);
 	},
 
 	bots_labelled_once = function() {
@@ -200,8 +286,7 @@ Run({
 		Fire("player_death", { userid = 2, attacker = 1, weapon = "smg1" });
 		Check("kill sound", Sounds(a, ::HyperFeedback.KillSound) == 1);
 		local recap = Texts(v);
-		Check("recap names killer", Has(recap, "Killed by player1 with SMG"));
-		Check("recap health and dealt", Has(recap, "They had 70 health") && Has(recap, "You dealt 30"));
+		Check("recap", Has(recap, "player1  70 HP"));
 	},
 
 	no_hitsound_on_mates = function() {
@@ -214,26 +299,47 @@ Run({
 		Check("silent", Sounds(a, ::HyperFeedback.HitSound) == 0);
 	},
 
-	dealt_resets_each_life = function() {
-		local a = MakePlayer(1);
-		local v = MakePlayer(2);
-		Spawn(a);
-		Spawn(v);
-		Fire("player_hurt", { userid = 1, attacker = 2, health = 50 });
-		Spawn(v);
-		Fire("player_death", { userid = 2, attacker = 1, weapon = "pistol" });
-		Check("dealt cleared on respawn", Has(Texts(v), "You dealt 0"));
-	},
-
 	fov_command = function() {
 		local p = MakePlayer(1);
+		p.props.m_szNetworkIDString <- "[U:1:7]";
+		p.props.m_iDefaultFOV <- 90;
+		p.props.m_iFOV <- 0;
+		Fire("player_say", { userid = 1, text = "!fov 80" });
+		Check("narrow", p.props.m_iDefaultFOV == 80 && p.props.m_iFOV == 0);
+		Fire("player_say", { userid = 1, text = "!fov 110" });
+		Check("wide goes in the zoom field", p.props.m_iDefaultFOV == 90 && p.props.m_iFOV == 110);
 		Fire("player_say", { userid = 1, text = "!fov 100" });
-		Check("fov set", p.props.m_iDefaultFOV == 100);
+		Check("wide to wide", p.props.m_iFOV == 100);
 		Fire("player_say", { userid = 1, text = "!fov 150" });
-		Check("fov clamped out", p.props.m_iDefaultFOV == 100 && Has(Said(p), "between"));
-		p.props.m_iDefaultFOV = 90;
+		Check("fov clamped out", p.props.m_iFOV == 100 && Has(Said(p), "between"));
+		p.props.m_iFOV = 20;
+		Tick();
+		Check("scope left alone", p.props.m_iFOV == 20);
+		p.props.m_iFOV = 0;
+		Tick();
+		Check("back after the scope", p.props.m_iFOV == 100);
+		Fire("player_say", { userid = 1, text = "!fov 90" });
+		Check("back to stock", p.props.m_iDefaultFOV == 90 && p.props.m_iFOV == 0);
+	},
+
+	fov_outlives_the_map = function() {
+		local p = MakePlayer(1);
+		p.props.m_szNetworkIDString <- "[U:1:7]";
+		Fire("player_say", { userid = 1, text = "!fov 105" });
+		::HyperChat.Fov.clear();
+		::HyperChat.Seen.clear();
+		p.props.m_iFOV = 0;
+		p.team = 2;
 		Spawn(p);
-		Check("fov kept across respawn", p.props.m_iDefaultFOV == 100);
+		Tick();
+		Check("loaded again", p.props.m_iFOV == 105);
+	},
+
+	wide_slider_is_fixed_too = function() {
+		local p = MakePlayer(1);
+		p.props.m_iDefaultFOV <- 110;
+		Tick();
+		Check("moved over", p.props.m_iDefaultFOV == 90 && p.props.m_iFOV == 110);
 	},
 
 	model_command = function() {
@@ -243,6 +349,11 @@ Run({
 		Check("other team model refused", p.model == "" && Has(Said(p), "Unknown model"));
 		Fire("player_say", { userid = 1, text = "!model female_02" });
 		Check("own team model", p.model == "models/humans/group03/female_02.mdl");
+		Tick();
+		Check("a choice stays", p.model == "models/humans/group03/female_02.mdl");
+		Fire("player_say", { userid = 1, text = "!model default" });
+		Tick();
+		Check("back to the skin", p.model == "models/teto.mdl");
 		Fire("player_say", { userid = 1, text = "!model list" });
 		Check("list", Has(Said(p), "male_01"));
 	},
@@ -252,19 +363,74 @@ Run({
 		local b = MakePlayer(2);
 		local bot = MakePlayer(3, 0, 0, 0, true);
 		Fire("player_say", { userid = 1, text = "!rtv" });
+		Check("not in the first minutes", ::HyperChat.Vote == null && Has(Said(a), "opens in"));
+		::T.now += ::HyperChat.MapWait;
+		Fire("player_say", { userid = 1, text = "!rtv" });
 		Check("vote started at half the humans", ::HyperChat.Vote != null);
 		Fire("player_say", { userid = 1, text = "2" });
 		Fire("player_say", { userid = 2, text = "2" });
 		Fire("player_say", { userid = 3, text = "1" });
-		Tick(::HyperChat.VoteTime + 0.1);
-		Check("changelevel to the winner", ::T.console.find("changelevel " + ::HyperChat.Maps[1]) != null);
+		Tick();
+		Check("changelevel once all have voted", ::T.console.find("changelevel " + ::HyperChat.MapFile(::HyperChat.Maps[0])) != null);
 		Check("vote closed", ::HyperChat.Vote == null);
+	},
+
+	map_vote_can_stay = function() {
+		local a = MakePlayer(1);
+		::T.now += ::HyperChat.MapWait;
+		Fire("player_say", { userid = 1, text = "!rtv" });
+		Tick(::HyperChat.VoteTime + 0.1);
+		Check("no votes, no change", !Has(::T.console, "changelevel") && ::HyperChat.Vote == null);
+		Fire("player_say", { userid = 1, text = "!rtv" });
+		Check("one to a map", ::HyperChat.Vote == null && Has(Said(a), "One map vote"));
+	},
+
+	votekick = function() {
+		local names = [ "Ann", "Bob", "Bobby", "Dirk" ];
+		local all = [];
+		foreach (i, name in names) {
+			local p = MakePlayer(i + 1);
+			p.props.m_szNetname <- name;
+			p.props.m_szNetworkIDString <- "[U:1:" + i + "]";
+			Spawn(p);
+			all.append(p);
+		}
+		Fire("player_say", { userid = 1, text = "!votekick bo" });
+		Check("two match", ::HyperChat.Vote == null && Has(Said(all[0]), "#3 Bobby"));
+		Fire("player_say", { userid = 1, text = "!votekick ann" });
+		Check("not oneself", ::HyperChat.Vote == null);
+		Fire("player_say", { userid = 1, text = "!votekick bob" });
+		Check("whole name wins", ::HyperChat.Vote != null && ::HyperChat.Vote.target == all[1]);
+		Fire("player_say", { userid = 2, text = "2" });
+		Check("the target has no vote", ::HyperChat.Vote.ballots.len() == 1);
+		Fire("player_say", { userid = 3, text = "2" });
+		Fire("player_say", { userid = 4, text = "2" });
+		Tick();
+		Check("voted down", ::HyperChat.Vote == null && !Has(::T.console, "kickid"));
+		Fire("player_say", { userid = 1, text = "!votekick bob" });
+		Check("not again at once", ::HyperChat.Vote == null);
+		Fire("player_say", { userid = 3, text = "!votekick #2" });
+		Fire("player_say", { userid = 4, text = "1" });
+		Tick(::HyperChat.VoteTime + 0.1);
+		Check("kicked and kept out", ::T.console.find("kickid 2 Voted off") != null && ::T.console.find("banid 15 2") != null);
+	},
+
+	votekick_needs_two = function() {
+		local a = MakePlayer(1);
+		local b = MakePlayer(2);
+		a.props.m_szNetname <- "Ann";
+		b.props.m_szNetname <- "Bob";
+		Spawn(a);
+		Spawn(b);
+		Fire("player_say", { userid = 1, text = "!votekick bob" });
+		Check("no duel by vote", ::HyperChat.Vote == null);
 	},
 
 	rtv_needs_half = function() {
 		local a = MakePlayer(1);
 		local b = MakePlayer(2);
 		local c = MakePlayer(3);
+		::T.now += ::HyperChat.MapWait;
 		Fire("player_say", { userid = 1, text = "!rtv" });
 		Check("one of three not enough", ::HyperChat.Vote == null);
 		Fire("player_say", { userid = 1, text = "!rtv" });
@@ -273,48 +439,243 @@ Run({
 		Check("two of three starts", ::HyperChat.Vote != null);
 	},
 
-	welcome_once_and_tips = function() {
+	joining_shows_no_text = function() {
 		local p = MakePlayer(1, 0, 0, 2);
 		::T.clientCvars[p.entindex() + ":fps_max"] <- "1000";
 		Spawn(p);
-		Spawn(p);
-		local welcomes = 0;
-		foreach (t in Texts(p))
-			if (t.find("Hyper Deathmatch") != null)
-				welcomes++;
-		Check("welcome once", welcomes == 1);
-		Check("fps warned", Has(Said(p), "fps_max"));
 		Fire("player_death", { userid = 1, attacker = 1, weapon = "world" });
-		Check("first tip", Has(Texts(p), ::HyperChat.Tips[0]));
+		Check("quiet", Texts(p).len() == 0);
+		Check("fps warned", Has(Said(p), "fps_max"));
 	},
 
-	projectile_trails = function() {
+	projectile_effects = function() {
+		local rocket = Ent("rpg_missile");
+		Tick();
+		Tick(1.0);
+		local trails = 0, lights = 0;
+		foreach (e in ::T.ents) {
+			if (e.cls == "info_particle_system" && ::HyperFx.Projectiles.rpg_missile.trail.find(e.kv.effect_name) != null)
+				trails++;
+			if (e.cls == "light_dynamic")
+				lights++;
+		}
+		Check("one trail set and one light", trails == ::HyperFx.Projectiles.rpg_missile.trail.len() && lights == 1);
+		::T.particles.clear();
+		rocket.valid = false;
+		Tick(1.0);
+		Check("forgotten", ::HyperFx.Tracked.len() == 0);
+		Check("one blast", ::T.particles.len() == 1 && ::T.particles[0].name == "hl2mmod_explosion_rpg");
+	},
+
+	bolt_has_no_blast = function() {
 		local bolt = Ent("crossbow_bolt");
 		Tick();
-		Tick(1.0);
-		local trails = 0;
-		foreach (e in ::T.ents)
-			if (e.cls == "env_spritetrail")
-				trails++;
-		Check("one trail", trails == 1);
+		::T.particles.clear();
 		bolt.valid = false;
 		Tick(1.0);
-		Check("forgotten", ::HyperClarity.Seen.len() == 0);
+		Check("no blast", ::T.particles.len() == 0 && ::HyperFx.Tracked.len() == 0);
 	},
 
-	team_markers = function() {
+	muzzle_flash = function() {
+		local p = MakePlayer(1, 0, 0, 0, true);
+		local gun = Ent("weapon_smg1");
+		gun.clip = 45;
+		p.props.m_hActiveWeapon <- gun;
+		Tick();
+		Check("quiet at rest", ::HyperFx.Lights.len() == 0);
+		gun.clip = 44;
+		Tick(0.1);
+		Check("lit on a shot", ::HyperFx.Lights.len() == 1);
+		gun.clip = 45;
+		Tick(0.1);
+		Check("quiet on reload", ::HyperFx.Lights.len() == 1);
+	},
+
+	blood = function() {
+		local a = MakePlayer(1);
+		local b = MakePlayer(2, 200);
+		Tick();
+		::T.particles.clear();
+		Fire("player_hurt", { userid = 2, attacker = 1, health = 90 });
+		Check("light hit", ::T.particles.len() == 1);
+		Fire("player_hurt", { userid = 2, attacker = 1, health = 0 });
+		Check("kill sprays twice", ::T.particles.len() == 3);
+	},
+
+	blood_pool = function() {
+		MakePlayer(1);
+		::T.trace <- function(t) { t.hit = true; };
+		Fire("player_death", { userid = 1, attacker = 1, weapon = "world" });
+		::T.trace = null;
+		local pools = 0, splats = 0, gibs = 0;
+		foreach (e in ::T.ents) {
+			if (e.cls == "infodecal" && e.kv.texture.find("pool") != null)
+				pools++;
+			if (e.cls == "infodecal" && e.kv.texture.find("splat") != null)
+				splats++;
+			if (e.cls == "prop_physics_override" && ::HyperGore.Gibs.find(e.kv.model) != null)
+				gibs++;
+		}
+		Check("one decal per step", pools == ::HyperGore.PoolSteps.len());
+		Check("one wall splat", splats == 1);
+		Check("plain kills leave a body", gibs == 0);
+	},
+
+	gibs = function() {
+		local count = function() {
+			local n = 0;
+			foreach (e in ::T.ents)
+				if (e.cls == "prop_physics_override" && e.valid && ::HyperGore.Gibs.find(e.kv.model) != null)
+					n++;
+			return n;
+		};
+		local a = MakePlayer(1);
+		local b = MakePlayer(2, 200);
+		Fire("player_death", { userid = 2, attacker = 1, weapon = "combine_ball" });
+		Check("dissolving leaves nothing", count() == 0);
+		Ragdoll(b);
+		Fire("player_death", { userid = 2, attacker = 1, weapon = "grenade_frag" });
+		Check("a light blast leaves a body", count() == 0 && ::HyperCorpse.Bodies.len() == 1);
+		local overkill = function(weapon) {
+			Ragdoll(b);
+			b.health = ::HyperGore.Overkill;
+			Fire("player_hurt", { userid = 2, attacker = 1, health = 0 });
+			Fire("player_death", { userid = 2, attacker = 1, weapon = weapon });
+		};
+		overkill("357");
+		Check("bullets never gib", count() == 0 && ::HyperCorpse.Bodies.len() == 2);
+		overkill("rpg_missile");
+		Check("a heavy blast gibs", count() == ::HyperGore.Gibs.len() && ::HyperCorpse.Bodies.len() == 2);
+		for (local i = 0; i < 10; i++)
+			overkill("slam");
+		Check("gibs are capped", count() <= ::HyperGore.MaxGibs);
+	},
+
+	body_lifts_and_lands = function() {
+		local entry = Dead(MakePlayer(1));
+		local first = entry.ragdoll;
+		Check("the box stays unseen", !entry.handle.kv.drawn && first.valid);
+		::HyperCorpse.Grab(entry.handle);
+		Check("the ragdoll makes way", entry.held && entry.handle.kv.drawn && !first.valid);
+		::HyperCorpse.Release(entry.handle);
+		Check("a soft drop lays it down", ::HyperCorpse.Bodies.len() == 1 && !entry.handle.kv.drawn && entry.ragdoll.valid);
+	},
+
+	thrown_body_splits = function() {
+		local entry = Dead(MakePlayer(1));
+		::HyperCorpse.Grab(entry.handle);
+		entry.handle.vel = Vector(900, 0, 0);
+		::HyperCorpse.Release(entry.handle);
+		::HyperCorpse.Tick(::T.now);
+		Check("whole in flight", entry.handle.valid && entry.handle.kv.drawn);
+		entry.handle.vel = Vector();
+		::HyperCorpse.Tick(::T.now);
+		Check("breaks on impact", ::HyperCorpse.Bodies.len() == 0 && entry.handle.inputs.top().input == "Break");
+	},
+
+	missed_throw_lies_down = function() {
+		local entry = Dead(MakePlayer(1));
+		::HyperCorpse.Grab(entry.handle);
+		entry.handle.vel = Vector(400, 0, 0);
+		::HyperCorpse.Release(entry.handle);
+		for (local speed = 300; speed >= 0; speed -= 100) {
+			::T.now += 0.3;
+			entry.handle.vel = Vector(speed, 0, 0);
+			::HyperCorpse.Tick(::T.now);
+		}
+		Check("whole on the floor", ::HyperCorpse.Bodies.len() == 1 && !entry.handle.kv.drawn && entry.ragdoll.valid);
+	},
+
+	towed_body_lies_down = function() {
+		local entry = Dead(MakePlayer(1));
+		::HyperCorpse.Tow(entry);
+		Check("limp on the way", entry.handle.kv.drawn);
+		::T.now += ::HyperCorpse.TowedFor + 0.1;
+		::HyperCorpse.Tick(::T.now);
+		Check("lies down when let go", !entry.handle.kv.drawn && entry.ragdoll.valid);
+	},
+
+	body_outlives_its_player = function() {
+		local p = MakePlayer(1);
+		local entry = Dead(p);
+		p.alive = false;
+		::T.now += ::HyperCorpse.SettleAfter + 0.1;
+		::HyperCorpse.Tick(::T.now);
+		Check("the death camera keeps it", p.props.m_hRagdoll == entry.ragdoll);
+		p.alive = true;
+		Fire("player_spawn", { userid = 1 });
+		Check("not theirs any more", p.props.m_hRagdoll == null && entry.ragdoll.props.m_hPlayer == null && entry.ragdoll.valid);
+	},
+
+	body_stays_when_its_player_leaves = function() {
+		local entry = Dead(MakePlayer(1));
+		Fire("player_disconnect", { userid = 1 });
+		Check("kept", entry.owner == null && entry.ragdoll.valid);
+		entry.ragdoll.Kill();
+		::HyperCorpse.SweepAt = 0.0;
+		::HyperCorpse.Tick(::T.now);
+		Check("no box without a ragdoll", ::HyperCorpse.Bodies.len() == 0 && !entry.handle.valid);
+	},
+
+	bodies_are_capped = function() {
+		local first = Dead(MakePlayer(1));
+		local ragdoll = first.ragdoll;
+		for (local i = 0; i < ::HyperCorpse.MaxBodies; i++)
+			Dead(MakePlayer(2));
+		Check("oldest body goes first", ::HyperCorpse.Bodies.len() == ::HyperCorpse.MaxBodies && !first.handle.valid && !ragdoll.valid);
+	},
+
+	drip = function() {
+		::HyperGore.DripAt = 0.0;
+		::HyperGore.Drips.clear();
+		local a = MakePlayer(1);
+		::T.trace <- function(t) { t.hit = true; };
+		local count = function() {
+			local n = 0;
+			foreach (e in ::T.ents)
+				if (e.cls == "infodecal")
+					n++;
+			return n;
+		};
+		Tick(1.0);
+		Check("healthy players stay clean", count() == 0);
+		a.health = ::HyperGore.DripUnder;
+		Tick(1.0);
+		Tick(1.0);
+		Check("standing still drips once", count() == 1);
+		::T.trace = null;
+	},
+
+	team_outlines = function() {
 		local p = MakePlayer(1, 0, 0, 2);
 		Tick();
-		Check("no markers in ffa", ::HyperClarity.Marked.len() == 0);
+		Check("no outlines in ffa", ::HyperClarity.Marked.len() == 0);
 		::T.cvars.mp_teamplay <- true;
 		Tick(1.0);
-		Check("marked in tdm", ::HyperClarity.Marked.len() == 1);
-		local sprite = ::HyperClarity.Marked[p.entindex()].sprite;
-		Check("team colour", sprite.kv.rendercolor == ::HyperClarity.TeamColors[2]);
-		Check("parented", sprite.inputs[0].input == "SetParent");
+		Check("outlined in tdm", ::HyperClarity.Marked.len() == 1);
+		local entry = ::HyperClarity.Marked[p.entindex()];
+		Check("shape and colour", entry.outline.kv.model == ::HyperClarity.OutlinePath + "miku.mdl" && entry.outline.kv.skin == 0);
+		Check("knows its team", entry.outline.props.m_iTeamNum == 2);
+		Check("worn by the player", entry.outline.inputs[0].input == "SetAttached" && entry.outline.inputs[0].activator == p);
+		local tint = @() entry.outline.inputs.top().param;
+		Check("team colour when healthy", tint() == "26 115 255");
+		p.health = 50;
+		Tick(1.0);
+		Check("halfway to red", tint() == "140 57 127");
+		p.health = 0;
+		Tick(1.0);
+		Check("red at the end", tint() == "255 0 0");
+		p.health = 125;
+		Tick(1.0);
+		Check("and back", tint() == "26 115 255");
+		Check("rebels start orange", ::HyperClarity.Shade(3, 1.0) == "255 89 13");
+		p.model = "models/police.mdl";
+		Tick(1.0);
+		Check("follows a model change", !entry.outline.IsValid() && ::HyperClarity.Marked[p.entindex()].shape == "police");
+		entry = ::HyperClarity.Marked[p.entindex()];
 		p.alive = false;
 		Fire("player_death", { userid = 1 });
-		Check("removed on death", !sprite.IsValid() && ::HyperClarity.Marked.len() == 0);
+		Check("removed on death", !entry.outline.IsValid() && !entry.beacon.IsValid() && ::HyperClarity.Marked.len() == 0);
 	},
 
 	stunstick_bonus = function() {
@@ -322,13 +683,15 @@ Run({
 		local v = MakePlayer(2, 0, 0, 3);
 		local stick = Ent("weapon_stunstick");
 		a.props.m_hActiveWeapon <- stick;
-		Spawn(v);
-		Fire("player_hurt", { userid = 2, attacker = 1, health = 60 });
-		Check("bonus added", v.damage.len() == 1 && v.damage[0].amount == 10);
-		local bar = Ent("weapon_crowbar");
-		a.props.m_hActiveWeapon = bar;
-		Fire("player_hurt", { userid = 2, attacker = 1, health = 35 });
-		Check("no crowbar bonus", v.damage.len() == 1);
+		local function Deal(type) {
+			local params = { const_entity = v, attacker = a, damage = 30.0, damage_type = type };
+			::HyperBalance.OnScriptHook_OnTakeDamage(params);
+			return params.damage;
+		}
+		Check("bonus added", Deal(128) == 40.0);
+		Check("not to a charged swing", Deal(256) == 30.0);
+		a.props.m_hActiveWeapon = Ent("weapon_crowbar");
+		Check("no crowbar bonus", Deal(128) == 30.0);
 	},
 
 	hurt_shared_between_features = function() {
@@ -357,14 +720,6 @@ Run({
 			if (e.cls == "color_correction" && e.valid)
 				grades++;
 		Check("spawned once", grades == 1);
-	},
-
-	look_event_overlay = function() {
-		::HyperLook.Event("hyperdm_blackout");
-		local first = ::HyperLook.Overlay;
-		Check("overlay on", first != null && first.kv.filename == "materials/correction/hyperdm_blackout.raw");
-		::HyperLook.Event(null);
-		Check("overlay faded out", first.inputs.top().input == "Disable" && ::HyperLook.Overlay == null);
 	},
 
 	no_bonus_on_kill_or_mate = function() {
