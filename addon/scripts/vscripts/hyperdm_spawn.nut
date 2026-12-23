@@ -1,5 +1,9 @@
 ::HyperSpawn <- {
 	Id = "spawn",
+	// Seconds from death to the next life.
+	Wait = 7.0,
+	// So long after a death the game no longer waits for a button.
+	Overdue = 10.0,
 	Guard = 2.0,
 	GuardAlpha = 120,
 	Safe = true,
@@ -8,6 +12,7 @@
 	Margin = 1.25,
 	Occupied = 48.0,
 
+	Died = {},
 	Pending = {},
 	Guarded = {}
 }
@@ -40,7 +45,7 @@ function HyperSpawn::Score(p, spot) {
 		if (dist < nearest)
 			nearest = dist;
 		if (!seen) {
-			local trace = { start = other.EyePosition(), end = spot + Vector(0, 0, 64), mask = 16395, ignore = other };
+			local trace = { start = other.EyePosition(), end = spot + Vector(0, 0, 64), mask = HyperMask.BRUSH, ignore = other };
 			TraceLineEx(trace);
 			seen = !trace.hit;
 		}
@@ -95,7 +100,40 @@ function HyperSpawn::Release(p) {
 	NetProps.SetPropInt(p, "m_nRenderMode", 0);
 }
 
+function HyperSpawn::Waits(p, now) {
+	local id = p.entindex();
+	return id in Died && now < Died[id] + Wait;
+}
+
+function HyperSpawn::Ready(p, now) {
+	return p.entindex() in Died ? !Waits(p, now) : NetProps.GetPropInt(p, "m_lifeState") >= 2;
+}
+
+// A dead player goes from dying, 1, to dead, 2, to respawnable, 3, and then comes back on the next button, or by itself some seconds after its death time.
+// A bot's own AI brings it back from 2, which can crash the server.
+function HyperSpawn::Hold(now) {
+	foreach (id, _ in clone Died) {
+		local p = EntIndexToHScript(id);
+		if (p == null || !p.IsValid() || p.GetTeam() == HyperTeam.SPECTATOR || (p.IsAlive() && now > Died[id])) {
+			delete Died[id];
+			continue;
+		}
+		if (!Waits(p, now)) {
+			if (!IsPlayerABot(p)) {
+				NetProps.SetPropInt(p, "m_lifeState", 3);
+				NetProps.SetPropFloat(p, "m_flDeathTime", now - Overdue);
+			}
+			continue;
+		}
+		local stop = IsPlayerABot(p) ? 1 : 2;
+		if (NetProps.GetPropInt(p, "m_lifeState") > stop)
+			NetProps.SetPropInt(p, "m_lifeState", stop);
+		NetProps.SetPropFloat(p, "m_flDeathTime", now);
+	}
+}
+
 function HyperSpawn::Tick(now) {
+	Hold(now);
 	foreach (id, _ in Pending) {
 		local p = EntIndexToHScript(id);
 		if (p != null && p.IsValid() && p.IsAlive() && p.GetTeam() != HyperTeam.SPECTATOR) {
@@ -126,7 +164,10 @@ function HyperSpawn::OnGameEvent_player_spawn(params) {
 
 function HyperSpawn::OnGameEvent_player_death(params) {
 	local p = ::HyperDM.FromUserid(params.userid);
-	if (p != null && p.entindex() in Guarded)
+	if (p == null)
+		return;
+	Died[p.entindex()] <- Time();
+	if (p.entindex() in Guarded)
 		Release(p);
 }
 

@@ -1,6 +1,6 @@
 ::HyperMotion <- {
 	Id = "motion",
-	Cvars = { hl2_sprintspeed = "380", sv_airaccelerate = "30" },
+	Cvars = { sv_maxspeed = "370", hl2_normspeed = "250", hl2_sprintspeed = "370", hl2_walkspeed = "150", sv_airaccelerate = "30" },
 	EndlessSprint = true,
 	SuitMax = 100.0,
 	Explosives = [ "rpg_missile", "grenade_ar2", "npc_grenade_frag" ],
@@ -20,9 +20,10 @@ function HyperMotion::Start() {
 }
 
 function HyperMotion::Refill() {
-	foreach (p in ::HyperDM.Players())
-		if (::HyperDM.Playing(p) && NetProps.GetPropFloat(p, "m_HL2Local.m_flSuitPower") < SuitMax)
+	foreach (p in ::HyperDM.Players()) {
+		if (!IsPlayerABot(p) && ::HyperDM.Playing(p) && NetProps.GetPropFloat(p, "m_HL2Local.m_flSuitPower") != SuitMax)
 			NetProps.SetPropFloat(p, "m_HL2Local.m_flSuitPower", SuitMax);
+	}
 }
 
 function HyperMotion::Tick(now) {
@@ -48,7 +49,11 @@ function HyperMotion::Tick(now) {
 function HyperMotion::Blast(p) {
 	local centre = p.GetOrigin() + Vector(0, 0, 36);
 	local best = null;
-	foreach (b in Blasts)
+	// The game deals the damage while the rocket is still there.
+	local all = clone Blasts;
+	foreach (entry in Tracked)
+		all.append({ pos = entry.ent.IsValid() ? entry.ent.GetOrigin() : entry.pos });
+	foreach (b in all)
 		if ((b.pos - centre).Length() <= BlastRadius && (best == null || (b.pos - centre).Length() < (best.pos - centre).Length()))
 			best = b;
 	return best;
