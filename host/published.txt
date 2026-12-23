@@ -11,7 +11,7 @@ d3a38e01736ebec1 maps/dm_underpass_particles.txt
 1d47be2c81f2f4a5 maps/hyper1_resistance.bsp
 7f1071417034c5d9 maps/hyper1_runoff.bsp
 35094bffac0be8c4 maps/hyper1_steamlab.bsp
-ecbb1afda5e16f50 maps/hyper1_underpass.bsp
+befa1a7d2eeb054b maps/hyper1_underpass.bsp
 0a4798bd9fbbef98 maps/hyper2_lockdown.bsp
 15ff353b1e5fc1ce maps/hyper2_runoff.bsp
 b963f00502faea3c materials/correction/hyperdm_clarity.raw
