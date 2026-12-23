@@ -4,7 +4,7 @@
 	Path = "models/",
 	Names = { [HyperTeam.COMBINE] = "miku", [HyperTeam.REBELS] = "teto" },
 	// How often chance brings one of the two; the stock models share the rest.
-	Share = 0.25,
+	Share = 0.1,
 
 	Worn = {}
 }
