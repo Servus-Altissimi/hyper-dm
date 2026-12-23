@@ -1,4 +1,4 @@
-hyper1_lockdown
+hyper2_lockdown
 hyper1_overwatch
 hyper1_powerhouse
 hyper1_resistance
