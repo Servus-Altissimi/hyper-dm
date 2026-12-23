@@ -1,0 +1,46 @@
+// AK47 of the Half-Life 2 beta
+
+WeaponData
+{
+	"printname"			"AK47"
+	"viewmodel"			"models/hyperdm/v_ak.mdl"
+	"playermodel"		"models/hyperdm/w_ak.mdl"
+	"anim_prefix"		"ar2"
+	"bucket"			"2"
+	"bucket_position"	"3"
+
+	"clip_size"			"30"
+	"default_clip"		"30"
+	"primary_ammo"		"AR2"
+	"secondary_ammo"	"None"
+
+	"weight"			"6"
+	"item_flags"		"0"
+
+	TextureData
+	{
+		"weapon"
+		{
+			"font"		"HyperIcons"
+			"character"	"e"
+		}
+		"weapon_s"
+		{
+			"font"		"HyperIconsSelected"
+			"character"	"e"
+		}
+		"weapon_small"
+		{
+			"font"		"HyperIconsSmall"
+			"character"	"e"
+		}
+		"ammo"
+		{
+			"font"		"WeaponIconsSmall"
+			"character"	"q"
+		}
+		"crosshair"
+		{
+		}
+	}
+}
