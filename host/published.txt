@@ -891,8 +891,8 @@ f0b7be0088a5230c models/hyperdm/v_gluon.dx90.vtx
 4f621c60412011b6 models/hyperdm/v_portal.mdl
 e4e2cc3cf0468f63 models/hyperdm/v_portal.vvd
 8384a09df758ce36 models/hyperdm/v_tau2.dx90.vtx
-de96b79a4a909a15 models/hyperdm/v_tau2.mdl
-e457e56846afad41 models/hyperdm/v_tau2.vvd
+5492e42aa87d3d71 models/hyperdm/v_tau2.mdl
+f2e2f20428f8cd29 models/hyperdm/v_tau2.vvd
 ad9224295f547d8c models/hyperdm/v_tau.dx90.vtx
 2df7a0bb9d38bb62 models/hyperdm/v_tau.mdl
 07f4aecf17f5e19a models/hyperdm/v_tau.vvd
