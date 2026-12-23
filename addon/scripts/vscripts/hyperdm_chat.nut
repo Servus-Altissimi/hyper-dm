@@ -2,35 +2,55 @@
 	Id = "chat",
 	FovMin = 75,
 	FovMax = 110,
+	FovWide = 90,
 	Models = {
 		combine = [ "combine_soldier", "combine_soldier_prisonguard", "combine_super_soldier", "police" ],
 		rebels = [ "male_01", "male_02", "male_03", "male_04", "male_05", "male_06", "male_07", "male_08", "male_09",
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
-	Maps = [ "dm_lockdown", "dm_overwatch", "dm_powerhouse", "dm_resistance", "dm_runoff", "dm_steamlab", "dm_underpass" ],
+	Maps = [ "lockdown", "overwatch", "powerhouse", "resistance", "runoff", "steamlab", "underpass" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,
+	// Seconds into a map before the one map vote it gets.
+	MapWait = 120.0,
+	// The share of the other players that has to say yes, and the fewest who may decide.
+	KickRatio = 0.6,
+	KickLeast = 2,
+	// Seconds between two votekicks by one player, and the minutes a kicked one stays out.
+	KickWait = 120.0,
+	KickBan = 15,
 	VoteChannel = 2,
 	VoteY = 0.25,
-	Welcome = "Hyper Deathmatch: Team Deathmatch, bots fill empty slots.\nChat !help for commands: !fov, !model, !rtv.",
-	WelcomeHold = 8.0,
-	Tips = [
-		"Tip: the gravity gun punts props hard enough to kill. Grab one with right click, punt with left.",
-		"Tip: you are protected for 2 seconds after spawning, until you fire.",
-		"Tip: chat !fov 100 for a wider view."
-	],
-	TipChannel = 3,
-	TipY = 0.8,
 	FpsMax = 300,
+	// Seconds between two switches by one player, and how many more players the other team may get by one.
+	TeamWait = 10.0,
+	TeamLead = 2,
+	// Chat colours, the last one the game's own.
+	Accent = "\x07" + "40D0C0",
+	Plain = "\x01",
+	Help = [
+		[ "!team", "switch sides, or !team combine / resistance / spectate" ],
+		[ "!fov 75-110", "field of view, remembered" ],
+		[ "!model", "your looks, !model list for the names" ],
+		[ "!tau !gluon !matter !portal !ak", "draw that gun if you carry it" ],
+		[ "!rtv", "vote for another map" ],
+		[ "!votekick name", "vote a player off" ],
+		[ "right mouse", "hold with the stunstick to charge it" ]
+	],
+	Sides = { combine = HyperTeam.COMBINE, resistance = HyperTeam.REBELS, rebels = HyperTeam.REBELS, spectate = HyperTeam.SPECTATOR, spec = HyperTeam.SPECTATOR },
+	SideNames = { [HyperTeam.SPECTATOR] = "the spectators", [HyperTeam.COMBINE] = "the Combine", [HyperTeam.REBELS] = "the Resistance" },
 
 	Fov = {},
 	Model = {},
 	Seen = {},
-	Deaths = {},
 	Rtv = {},
+	Moved = {},
+	MapVoted = false,
+	Called = {},
 	Vote = null,
-	VoteShownAt = 0.0
+	VoteShownAt = 0.0,
+	Client = null
 }
 
 function HyperChat::Tell(p, text) {
@@ -60,12 +80,38 @@ function HyperChat::Precache() {
 		PrecacheModel(ModelPath(name));
 }
 
+// One file per Steam account, so that a choice outlives the map.
+function HyperChat::FovFile(p) {
+	local parts = split(NetProps.GetPropString(p, "m_szNetworkIDString"), ":]");
+	return parts.len() == 3 ? "hyperdm_fov_" + parts[2] + ".txt" : null;
+}
+
+function HyperChat::LoadFov(p) {
+	local file = FovFile(p);
+	local saved = file == null ? null : FileToString(file);
+	if (saved != null)
+		Fov[p.entindex()] <- saved.tointeger();
+}
+
+// The game draws no more than FovWide from the default field; past that it only pushes the gun aside. The zoom field goes further.
 function HyperChat::ApplyFov(p) {
 	local id = p.entindex();
-	if (!(id in Fov))
-		return;
-	NetProps.SetPropInt(p, "m_iDefaultFOV", Fov[id]);
-	NetProps.SetPropInt(p, "m_iFOV", 0);
+	local normal = NetProps.GetPropInt(p, "m_iDefaultFOV");
+	if (!(id in Fov)) {
+		if (normal <= FovWide)
+			return;
+		Fov[id] <- normal;
+	}
+	local fov = Fov[id];
+	local wide = fov > FovWide;
+	if (normal != (wide ? FovWide : fov))
+		NetProps.SetPropInt(p, "m_iDefaultFOV", wide ? FovWide : fov);
+	// Zero is unzoomed; any other value is a scope in use.
+	local zoom = NetProps.GetPropInt(p, "m_iFOV");
+	if (wide && zoom == 0)
+		NetProps.SetPropInt(p, "m_iFOV", fov);
+	else if (!wide && zoom > FovWide)
+		NetProps.SetPropInt(p, "m_iFOV", 0);
 }
 
 function HyperChat::ApplyModel(p) {
@@ -86,14 +132,75 @@ function HyperChat::Command(p, text) {
 	if (cmd.len() < 2 || (cmd[0] != '!' && cmd[0] != '/'))
 		return Ballot(p, cmd);
 	cmd = cmd.slice(1);
-	if (cmd == "help")
-		Tell(p, "!fov <" + FovMin + " to " + FovMax + ">, !model <name or list>, !rtv to vote for a map change");
+	if (cmd == "help" || cmd == "commands")
+		ShowHelp(p);
+	else if (cmd == "team" || cmd == "switch")
+		SwitchTeam(p, words);
 	else if (cmd == "fov")
 		SetFov(p, words);
 	else if (cmd == "model")
 		SetModelChoice(p, words);
 	else if (cmd == "rtv")
 		RockTheVote(p);
+	else if (cmd == "votekick")
+		VoteKick(p, words);
+	else if (cmd in ::HyperDraw.Guns) {
+		if (p.IsAlive())
+			::HyperDraw.Ask(p, cmd);
+	}
+	// A slash may be meant for something else.
+	else if (text[0] == '!')
+		Tell(p, "Unknown command. " + Accent + "!help" + Plain + " lists them.");
+}
+
+function HyperChat::ShowHelp(p) {
+	foreach (line in Help)
+		Tell(p, Accent + line[0] + Plain + "  " + line[1]);
+}
+
+function HyperChat::Sizes() {
+	local sizes = { [HyperTeam.SPECTATOR] = 0, [HyperTeam.COMBINE] = 0, [HyperTeam.REBELS] = 0 };
+	foreach (p in Humans())
+		if (p.GetTeam() in sizes)
+			sizes[p.GetTeam()]++;
+	return sizes;
+}
+
+function HyperChat::SwitchTeam(p, words) {
+	if (!::HyperDM.Teamplay() || ::HyperWin.Winner != null)
+		return;
+	local id = p.entindex(), now = Time(), team = p.GetTeam();
+	local to = team == HyperTeam.COMBINE ? HyperTeam.REBELS : HyperTeam.COMBINE;
+	if (words.len() > 1) {
+		if (!(words[1] in Sides)) {
+			Tell(p, "Usage: !team, or !team combine, resistance or spectate.");
+			return;
+		}
+		to = Sides[words[1]];
+	}
+	if (to == team) {
+		Tell(p, "You are with " + SideNames[to] + " already.");
+		return;
+	}
+	if (id in Moved && now < Moved[id] + TeamWait) {
+		Tell(p, "Next switch in " + ceil(Moved[id] + TeamWait - now).tointeger() + " s.");
+		return;
+	}
+	local sizes = Sizes();
+	local other = to == HyperTeam.COMBINE ? HyperTeam.REBELS : HyperTeam.COMBINE;
+	if (to != HyperTeam.SPECTATOR && sizes[to] + 1 - (sizes[other] - (team == other ? 1 : 0)) > TeamLead) {
+		Tell(p, "There are too many with " + SideNames[to] + ".");
+		return;
+	}
+	Moved[id] <- now;
+	Join(p, to);
+}
+
+// The game's own command does the rest: the look, the respawn and the score.
+function HyperChat::Join(p, team) {
+	if (Client == null || !Client.IsValid())
+		Client = SpawnEntityFromTable("point_clientcommand", {});
+	Client.AcceptInput("Command", "jointeam " + team, p, p);
 }
 
 function HyperChat::SetFov(p, words) {
@@ -108,16 +215,27 @@ function HyperChat::SetFov(p, words) {
 		return;
 	}
 	Fov[p.entindex()] <- fov;
+	local file = FovFile(p);
+	if (file != null)
+		StringToFile(file, fov.tostring());
+	// A change among the wide ones has to replace the old value.
+	NetProps.SetPropInt(p, "m_iFOV", 0);
 	ApplyFov(p);
 	Tell(p, "FOV set to " + fov + ".");
 }
 
 function HyperChat::SetModelChoice(p, words) {
+	if (words.len() > 1 && words[1] == "default") {
+		if (p.entindex() in Model)
+			delete Model[p.entindex()];
+		Tell(p, "Back to your team's own model.");
+		return;
+	}
 	local options = ModelsFor(p);
 	if (words.len() < 2 || words[1] == "list") {
-		local list = "";
+		local list = "default";
 		foreach (name in options)
-			list += (list == "" ? "" : ", ") + name;
+			list += ", " + name;
 		Tell(p, "Models: " + list);
 		return;
 	}
@@ -130,50 +248,187 @@ function HyperChat::SetModelChoice(p, words) {
 	Tell(p, "Model set to " + words[1] + ".");
 }
 
+function HyperChat::Humans() {
+	local list = [];
+	foreach (p in ::HyperDM.Players())
+		if (!IsPlayerABot(p))
+			list.append(p);
+	return list;
+}
+
+function HyperChat::TellAll(text) {
+	foreach (p in Humans())
+		Tell(p, text);
+}
+
+function HyperChat::Share(n, ratio) {
+	return ceil(n * ratio - 0.001).tointeger();
+}
+
 function HyperChat::RockTheVote(p) {
 	if (Vote != null) {
-		Tell(p, "A map vote is already running.");
+		Tell(p, "Already voting.");
+		return;
+	}
+	if (MapVoted) {
+		Tell(p, "One map vote per map.");
+		return;
+	}
+	if (Time() < MapWait) {
+		Tell(p, "Map vote opens in " + ceil(MapWait - Time()).tointeger() + " s.");
 		return;
 	}
 	Rtv[p.entindex()] <- true;
-	local humans = ::HyperDM.Humans();
-	local need = (humans * VoteRatio).tointeger();
-	if (need < 1 || need < humans * VoteRatio)
-		need++;
-	foreach (other in ::HyperDM.Players())
-		if (!IsPlayerABot(other))
-			Tell(other, ::HyperDM.Name(p) + " wants a new map (" + Rtv.len() + "/" + need + "). Chat !rtv to agree.");
+	local need = Share(Humans().len(), VoteRatio);
+	TellAll(::HyperDM.Name(p) + ": !rtv (" + Rtv.len() + "/" + need + ")");
 	if (Rtv.len() >= need)
-		StartVote();
+		StartMapVote();
 }
 
-function HyperChat::StartVote() {
+// The server's maps have one prefix, which changes with every version of them.
+function HyperChat::MapFile(name) {
+	local now = GetMapName();
+	return now.slice(0, now.find("_") + 1) + name;
+}
+
+function HyperChat::DrawMaps() {
 	local pool = [];
 	foreach (name in Maps)
-		if (name != GetMapName())
+		if (MapFile(name) != GetMapName())
 			pool.append(name);
-	local options = [];
-	while (options.len() < VoteChoices && pool.len() > 0)
-		options.append(pool.remove(RandomInt(0, pool.len() - 1)));
-	Vote = { options = options, ballots = {}, ends = Time() + VoteTime };
+	local maps = [];
+	while (maps.len() < VoteChoices && pool.len() > 0)
+		maps.append(pool.remove(RandomInt(0, pool.len() - 1)));
+	return maps;
+}
+
+function HyperChat::Most(counts) {
+	local best = 0;
+	foreach (i, n in counts)
+		if (n > counts[best])
+			best = i;
+	return best;
+}
+
+// Everyone picks what comes after a finished match; without votes the map cycle goes on.
+function HyperChat::VoteNext(seconds) {
+	if (Vote != null && Vote.target != null)
+		return;
+	local maps = DrawMaps();
+	StartVote("NEXT MAP", maps, null, function(counts) {
+		local best = Most(counts);
+		if (counts[best] > 0)
+			SendToServerConsole("nextlevel " + MapFile(maps[best]));
+	}.bindenv(this), seconds);
+}
+
+function HyperChat::StartMapVote() {
+	local maps = DrawMaps();
+	local options = [ "stay" ];
+	options.extend(maps);
+	MapVoted = true;
 	Rtv.clear();
+	StartVote("VOTE", options, null, function(counts) {
+		local best = Most(counts);
+		if (best == 0) {
+			::HyperChat.TellAll("Staying on this map.");
+			return;
+		}
+		::HyperChat.TellAll("Next map: " + maps[best - 1]);
+		SendToServerConsole("changelevel " + MapFile(maps[best - 1]));
+	}.bindenv(this));
+}
+
+function HyperChat::FindHumans(text) {
+	local list = [];
+	foreach (p in Humans()) {
+		// Without a number, which comes with the first spawn, there is nobody to kick.
+		if (::HyperDM.Userid(p) < 0)
+			continue;
+		local name = ::HyperDM.Name(p).tolower();
+		if (name == text || "#" + ::HyperDM.Userid(p) == text)
+			return [ p ];
+		if (name.find(text) != null)
+			list.append(p);
+	}
+	return list;
+}
+
+function HyperChat::VoteKick(p, words) {
+	if (Vote != null) {
+		Tell(p, "Already voting.");
+		return;
+	}
+	local text = "";
+	foreach (i, word in words)
+		if (i > 0)
+			text += (i > 1 ? " " : "") + word;
+	local found = text == "" ? Humans() : FindHumans(text);
+	if (text == "" || found.len() != 1) {
+		local list = "";
+		foreach (other in found)
+			if (other != p)
+				list += "  #" + ::HyperDM.Userid(other) + " " + ::HyperDM.Name(other);
+		Tell(p, list == "" ? "No such player." : "!votekick <name or number>:" + list);
+		return;
+	}
+	local target = found[0];
+	if (target == p) {
+		Tell(p, "That is you.");
+		return;
+	}
+	if (Humans().len() - 1 < KickLeast) {
+		Tell(p, "A votekick needs " + KickLeast + " voters.");
+		return;
+	}
+	local account = NetProps.GetPropString(p, "m_szNetworkIDString");
+	if (account in Called && Time() < Called[account] + KickWait) {
+		Tell(p, "Next votekick in " + ceil(Called[account] + KickWait - Time()).tointeger() + " s.");
+		return;
+	}
+	Called[account] <- Time();
+	local name = ::HyperDM.Name(target);
+	local userid = ::HyperDM.Userid(target);
+	TellAll(::HyperDM.Name(p) + " wants to kick " + name + ".");
+	StartVote("KICK " + name + "?", [ "yes", "no" ], target, function(counts) {
+		local need = Share(Humans().len() - 1, KickRatio);
+		if (counts[0] < (need > KickLeast ? need : KickLeast)) {
+			TellAll(name + " stays.");
+			return;
+		}
+		TellAll(name + " was kicked.");
+		// On a LAN server every account can look the same, so a ban could shut out everyone.
+		if (!Convars.GetBool("sv_lan"))
+			SendToServerConsole("banid " + KickBan + " " + userid);
+		SendToServerConsole("kickid " + userid + " Voted off");
+	}.bindenv(this));
+	Vote.ballots[p.entindex()] <- 0;
 	ShowVote(Time());
+}
+
+function HyperChat::StartVote(title, options, target, done, seconds = null) {
+	Vote = { title = title, options = options, target = target, done = done, ballots = {}, ends = Time() + (seconds == null ? VoteTime : seconds) };
+	ShowVote(Time());
+}
+
+function HyperChat::Counts() {
+	local counts = array(Vote.options.len(), 0);
+	foreach (_, choice in Vote.ballots)
+		counts[choice]++;
+	return counts;
 }
 
 function HyperChat::ShowVote(now) {
 	VoteShownAt = now;
-	local counts = array(Vote.options.len(), 0);
-	foreach (_, choice in Vote.ballots)
-		counts[choice]++;
-	local text = "Map vote, chat a number (" + (Vote.ends - now).tointeger() + " s)";
-	foreach (i, name in Vote.options)
-		text += "\n" + (i + 1) + ". " + name + "  (" + counts[i] + ")";
+	local text = Vote.title + "  " + (Vote.ends - now).tointeger();
+	foreach (i, n in Counts())
+		text += "\n" + (i + 1) + ". " + Vote.options[i] + "  " + n;
 	foreach (p in ::HyperDM.Players())
 		::HyperDM.Text(p, VoteChannel, text, 1.2, 0.02, VoteY);
 }
 
 function HyperChat::Ballot(p, word) {
-	if (Vote == null)
+	if (Vote == null || p == Vote.target)
 		return;
 	local choice = 0;
 	try { choice = word.tointeger(); } catch (e) { return; }
@@ -183,25 +438,19 @@ function HyperChat::Ballot(p, word) {
 }
 
 function HyperChat::FinishVote() {
-	local counts = array(Vote.options.len(), 0);
-	foreach (_, choice in Vote.ballots)
-		counts[choice]++;
-	local best = 0;
-	foreach (i, n in counts)
-		if (n > counts[best])
-			best = i;
-	local name = Vote.options[best];
+	local done = Vote.done;
+	local counts = Counts();
 	Vote = null;
-	foreach (p in ::HyperDM.Players())
-		if (!IsPlayerABot(p))
-			Tell(p, "Next map: " + name);
-	SendToServerConsole("changelevel " + name);
+	done(counts);
 }
 
 function HyperChat::Tick(now) {
+	foreach (p in ::HyperDM.Players())
+		if (!IsPlayerABot(p))
+			ApplyFov(p);
 	if (Vote == null)
 		return;
-	if (now >= Vote.ends)
+	if (now >= Vote.ends || Vote.ballots.len() >= Humans().len() - (Vote.target == null ? 0 : 1))
 		FinishVote();
 	else if (now - VoteShownAt >= 1.0)
 		ShowVote(now);
@@ -213,7 +462,7 @@ function HyperChat::CheckFps(p) {
 	local value = 0;
 	try { value = Convars.GetClientConvarValue("fps_max", p.entindex()).tointeger(); } catch (e) { return; }
 	if (value == 0 || value > FpsMax)
-		Tell(p, "This server asks for fps_max " + FpsMax + " or lower; higher values change movement speed.");
+		Tell(p, "Keep fps_max at " + FpsMax + " or lower.");
 }
 
 function HyperChat::OnGameEvent_player_say(params) {
@@ -226,25 +475,13 @@ function HyperChat::OnGameEvent_player_spawn(params) {
 	local p = ::HyperDM.FromUserid(params.userid);
 	if (p == null || IsPlayerABot(p))
 		return;
-	ApplyFov(p);
 	ApplyModel(p);
 	local id = p.entindex();
 	if (!(id in Seen) && p.GetTeam() != HyperTeam.SPECTATOR) {
 		Seen[id] <- true;
-		::HyperDM.Text(p, TipChannel, Welcome, WelcomeHold, null, TipY);
+		LoadFov(p);
 		CheckFps(p);
 	}
-}
-
-function HyperChat::OnGameEvent_player_death(params) {
-	local p = ::HyperDM.FromUserid(params.userid);
-	if (p == null || IsPlayerABot(p))
-		return;
-	local id = p.entindex();
-	local n = (id in Deaths) ? Deaths[id] : 0;
-	Deaths[id] <- n + 1;
-	if (n < Tips.len())
-		::HyperDM.Text(p, TipChannel, Tips[n], 6.0, null, TipY);
 }
 
 function HyperChat::OnGameEvent_player_disconnect(params) {
@@ -252,10 +489,14 @@ function HyperChat::OnGameEvent_player_disconnect(params) {
 	if (p == null)
 		return;
 	local id = p.entindex();
-	foreach (table in [ Fov, Model, Seen, Deaths, Rtv ])
+	foreach (table in [ Fov, Model, Seen, Rtv, Moved ])
 		if (id in table)
 			delete table[id];
-	if (Vote != null && id in Vote.ballots)
+	if (Vote == null)
+		return;
+	if (p == Vote.target)
+		Vote = null;
+	else if (id in Vote.ballots)
 		delete Vote.ballots[id];
 }
 
