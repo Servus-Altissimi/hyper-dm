@@ -1,14 +1,17 @@
 ::HyperLook <- {
 	Id = "look",
-	Grade = "hyperdm_clarity",
+	Grade = "hyperdm_lume",
 	Weight = 1.0,
-	Bloom = 1.4,
-	ExposureMin = 0.6,
-	ExposureMax = 2.2,
+	Bloom = 0.6,
+	ExposureMin = 0.8,
+	ExposureMax = 1.1,
 	FadeTime = 1.0,
 
+	// Darker edges for everyone. The pack has its own version of this, which also sharpens.
+	Shader = "hyperdm/screen2/picture",
+
 	Base = null,
-	Overlay = null,
+	Post = null,
 	Tonemap = null
 }
 
@@ -31,15 +34,16 @@ function HyperLook::Apply() {
 	}
 }
 
-function HyperLook::Event(name) {
-	if (Overlay != null && Overlay.IsValid()) {
-		Overlay.AcceptInput("Disable", "", null, null);
-		EntFireByHandle(Overlay, "Kill", "", FadeTime + 0.1, null, null);
-	}
-	Overlay = name == null ? null : Correction(name, 1.0);
+// A client keeps its picture between maps and starts none while it has one, but it does take the second when told to switch.
+function HyperLook::Treat() {
+	Post = SpawnEntityFromTable("env_screenoverlay", { targetname = "hyperdm_post", OverlayName1 = Shader, OverlayTime1 = -1.0, OverlayName2 = Shader, OverlayTime2 = -1.0 });
+	EntFireByHandle(Post, "StartOverlays", "", 0.1, null, null);
+	EntFireByHandle(Post, "SwitchOverlay", "2", 0.2, null, null);
 }
 
 function HyperLook::Tick(now) {
+	if (Post == null || !Post.IsValid())
+		Treat();
 	if (Base == null || !Base.IsValid() || Tonemap == null || !Tonemap.IsValid())
 		Apply();
 }
