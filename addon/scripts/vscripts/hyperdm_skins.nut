@@ -1,8 +1,12 @@
-// Hatsune Miku for the Combine and Kasane Teto for the rebels, for everyone who has not picked a model with !model. The models come from tools/skins.py.
+// Hatsune Miku among the Combine and Kasane Teto among the rebels. Whoever has not picked a model with !model gets one by chance. The skins come from tools/skins.py.
 ::HyperSkins <- {
 	Id = "skins",
 	Path = "models/",
-	Names = { [HyperTeam.COMBINE] = "miku", [HyperTeam.REBELS] = "teto" }
+	Names = { [HyperTeam.COMBINE] = "miku", [HyperTeam.REBELS] = "teto" },
+	// How often chance brings one of the two; the stock models share the rest.
+	Share = 0.25,
+
+	Worn = {}
 }
 
 function HyperSkins::Precache() {
@@ -17,13 +21,23 @@ function HyperSkins::Precache() {
 	}
 }
 
+function HyperSkins::Draw(p) {
+	local pool = ::HyperChat.ModelsFor(p);
+	local stock = pool.filter(@(i, name) name != ::HyperSkins.Names[HyperTeam.COMBINE] && name != ::HyperSkins.Names[HyperTeam.REBELS]);
+	if (RandomFloat(0.0, 1.0) >= Share)
+		return stock[RandomInt(0, stock.len() - 1)];
+	return pool[RandomInt(0, pool.len() - stock.len() - 1)];
+}
+
+// The model of a player lasts until they change sides.
 function HyperSkins::Model(p) {
 	local id = p.entindex();
-	if (id in ::HyperChat.Model && ::HyperChat.ModelsFor(p).find(::HyperChat.Model[id]) != null)
+	local pool = ::HyperChat.ModelsFor(p);
+	if (id in ::HyperChat.Model && pool.find(::HyperChat.Model[id]) != null)
 		return ::HyperChat.ModelPath(::HyperChat.Model[id]);
-	if (p.GetTeam() in Names)
-		return Path + Names[p.GetTeam()] + ".mdl";
-	return Path + (id % 2 == 0 ? Names[HyperTeam.COMBINE] : Names[HyperTeam.REBELS]) + ".mdl";
+	if (!(id in Worn) || pool.find(Worn[id]) == null)
+		Worn[id] <- Draw(p);
+	return ::HyperChat.ModelPath(Worn[id]);
 }
 
 function HyperSkins::Dress(p) {
@@ -43,6 +57,12 @@ function HyperSkins::OnGameEvent_player_spawn(params) {
 	local p = ::HyperDM.FromUserid(params.userid);
 	if (p != null && ::HyperDM.Playing(p))
 		Dress(p);
+}
+
+function HyperSkins::OnGameEvent_player_disconnect(params) {
+	local p = ::HyperDM.FromUserid(params.userid);
+	if (p != null && p.entindex() in Worn)
+		delete Worn[p.entindex()];
 }
 
 ::HyperDM.Register(HyperSkins);

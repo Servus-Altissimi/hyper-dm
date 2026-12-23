@@ -21,7 +21,7 @@ Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join wi
 | win | A match ends after 7 minutes or at 100 points with COMBINE WINS, RESISTANCE WINS or DRAW over a view of the whole map from outside, which starts close on the worst pile of bodies and pulls back, to CP Violation for the Combine and Triage at Dawn otherwise; then the scoreboard. Meanwhile everyone votes for the next map. `mp_timelimit` is a minute longer than the match | `Spare`, `Goal`, `Lasts`, `Music`, `Pitch`, `Fov`, `Close`, `Stay`, `Pull` |
 | death | The dead see a dark fog in place of the red screen | `FogEnd`, `Dark` |
 | props | Players walk through small junk that lies still; it turns solid when it is lifted, shoved or flying. Broken crates are gone for good, and no prop fades out with distance. Bots throw props and bodies at enemies with their gravity gun | `Small`, `Thin`, `Rolling`, `ThrowEvery`, `ThrowChance`, `ThrowRange`, `ThrowSpeed` |
-| skins | The Combine are Hatsune Miku and the Resistance Kasane Teto, as players, bodies and pieces, unless a player picks another with `!model` | `Names`; the models come from `tools/skins.py` |
+| skins | Hatsune Miku is in the Combine's pool of models and Kasane Teto in the Resistance's, as players, bodies and pieces; `!model` picks one | `Names`, `Share`; the models come from `tools/skins.py` |
 | sound | Overwatch counts down at 3 minutes and 1 minute, and Half-Life's Hazardous Environments plays in the last 35 s or once a team is within 10 points of winning; a heartbeat at 30 health or less | `Lines`, `Theme`, `Final`, `Close`, `Weak`, `Beat` |
 
 ## Enhanced features (inherited)

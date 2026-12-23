@@ -6,6 +6,7 @@ local D = getconsttable().HyperDmg;
 
 ::Resets <- [ function() {
 	::HyperDM.Userids.clear();
+	::HyperSkins.Worn.clear();
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
 	::HyperLook.Base = null;
@@ -353,7 +354,7 @@ Run({
 		Check("a choice stays", p.model == "models/humans/group03/female_02.mdl");
 		Fire("player_say", { userid = 1, text = "!model teto" });
 		Tick();
-		Check("back to the skin", p.model == "models/teto.mdl");
+		Check("own team skin", p.model == "models/teto.mdl");
 		Fire("player_say", { userid = 1, text = "!model list" });
 		Check("list", Has(Said(p), "teto") && Has(Said(p), "male_01") && !Has(Said(p), "miku"));
 	},
@@ -646,8 +647,26 @@ Run({
 		::T.trace = null;
 	},
 
+	model_pool = function() {
+		::T.cvars.mp_teamplay <- true;
+		local p = MakePlayer(1, 0, 0, 3);
+		local share = ::HyperSkins.Share;
+		::HyperSkins.Share = 0.0;
+		Tick();
+		Check("stock model", p.model.find("models/humans/group03/") == 0);
+		::HyperSkins.Share = 1.0;
+		local worn = p.model;
+		Tick();
+		Check("keeps its model", p.model == worn);
+		p.team = 2;
+		Tick();
+		Check("new side, new model", p.model == "models/miku.mdl");
+		::HyperSkins.Share = share;
+	},
+
 	team_outlines = function() {
 		local p = MakePlayer(1, 0, 0, 2);
+		::HyperChat.Model[p.entindex()] <- "miku";
 		Tick();
 		Check("no outlines in ffa", ::HyperClarity.Marked.len() == 0);
 		::T.cvars.mp_teamplay <- true;
