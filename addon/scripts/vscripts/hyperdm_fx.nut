@@ -1,0 +1,125 @@
+::HyperFx <- {
+	Id = "fx",
+	ScanEvery = 0.03,
+	Projectiles = {
+		npc_grenade_frag = { trail = [ "hl2mmod_weapons_grenade_trailandblipglow" ], light = "255 60 40", bright = 2, radius = 160, blast = "hl2mmod_explosion_grenade" },
+		grenade_ar2 = { trail = [ "hl2mmod_weapon_smg_grenadetrail_trail" ], light = "255 190 90", bright = 2, radius = 180, blast = "hl2mmod_explosion_grenade" },
+		rpg_missile = { trail = [ "hl2mmod_weapon_rpg_smoketrail_fire", "hl2mmod_weapon_rpg_smoketrail_sparks", "hl2mmod_weapon_smg_grenadetrail_trail" ], light = "255 190 110", bright = 2, radius = 300, blast = "hl2mmod_explosion_rpg" },
+		prop_combine_ball = { trail = [ "hl2mmod_ar2_energyshpere_trail_world" ], light = "150 200 255", bright = 3, radius = 350, blast = "hl2mmod_prop_combineballexplosion" },
+		crossbow_bolt = { trail = [ "hl2mmod_weapon_crossbow_bolttrail" ], light = "255 150 50", bright = 2, radius = 200, blast = null }
+	},
+	BlastLight = "255 170 90",
+	BlastBright = 3,
+	BlastRadius = 480,
+	BlastLife = 0.18,
+
+	Muzzles = {
+		weapon_pistol = { effect = "hl2mmod_muzzleflash_npc_pistol", light = "255 190 110", radius = 220 },
+		weapon_357 = { effect = "hl2mmod_muzzleflash_npc_shotgun", light = "255 190 110", radius = 300 },
+		weapon_smg1 = { effect = "hl2mmod_muzzleflash_npc_smg1", light = "255 190 110", radius = 240 },
+		basehlcombatweapon = { effect = "hl2mmod_muzzleflash_npc_smg1", light = "255 190 110", radius = 260 },
+		weapon_shotgun = { effect = "hl2mmod_muzzleflash_npc_shotgun", light = "255 180 100", radius = 320 },
+		weapon_ar2 = { effect = "hl2mmod_muzzleflash_npc_ar2", light = "255 215 120", radius = 260 }
+	},
+	MuzzleLife = 0.05,
+
+	MaxLights = 12,
+
+	Tracked = {},
+	Clips = {},
+	Lights = [],
+	ScanAt = 0.0
+}
+
+function HyperFx::Glow(origin, color, bright, radius, parent = null) {
+	local light = SpawnEntityFromTable("light_dynamic", { origin = origin, _light = color + " 255", brightness = bright, distance = radius,
+	                                                       _inner_cone = 0, _cone = 0, pitch = 0, style = 0, spawnflags = 0 });
+	light.AcceptInput("TurnOn", "", null, null);
+	if (parent != null)
+		light.AcceptInput("SetParent", "!activator", parent, parent);
+	return light;
+}
+
+function HyperFx::Flash(origin, color, bright, radius, life) {
+	local now = Time();
+	for (local i = Lights.len() - 1; i >= 0; i--)
+		if (now >= Lights[i])
+			Lights.remove(i);
+	if (Lights.len() >= MaxLights)
+		return;
+	local light = Glow(origin, color, bright, radius);
+	Lights.append(now + life);
+	// A client now and then keeps the light of one that is only removed.
+	EntFireByHandle(light, "TurnOff", "", life, null, null);
+	EntFireByHandle(light, "Kill", "", life + 0.2, null, null);
+}
+
+function HyperFx::Trail(projectile, effect) {
+	local trail = SpawnEntityFromTable("info_particle_system", { origin = projectile.GetOrigin(), effect_name = effect, start_active = 1 });
+	trail.AcceptInput("SetParent", "!activator", projectile, projectile);
+}
+
+function HyperFx::Track() {
+	foreach (cls, kind in Projectiles) {
+		local e = null;
+		while ((e = Entities.FindByClassname(e, cls)) != null) {
+			local id = e.entindex();
+			if (id in Tracked && Tracked[id].ent == e) {
+				Tracked[id].at = e.GetOrigin();
+				continue;
+			}
+			Tracked[id] <- { ent = e, kind = kind, at = e.GetOrigin() };
+			foreach (effect in kind.trail)
+				Trail(e, effect);
+			Glow(e.GetOrigin(), kind.light, kind.bright, kind.radius, e);
+		}
+	}
+	foreach (id, t in clone Tracked) {
+		if (t.ent.IsValid())
+			continue;
+		delete Tracked[id];
+		if (t.kind.blast != null)
+			Blast(t.kind.blast, t.at);
+	}
+}
+
+function HyperFx::Blast(effect, origin) {
+	DispatchParticleEffect(effect, origin, Vector(0, 0, 0));
+	Flash(origin + Vector(0, 0, 16), BlastLight, BlastBright, BlastRadius, BlastLife);
+}
+
+function HyperFx::Shots() {
+	foreach (p in ::HyperDM.Players()) {
+		local id = p.entindex();
+		local gun = ::HyperDM.Playing(p) ? NetProps.GetPropEntity(p, "m_hActiveWeapon") : null;
+		local cls = gun == null ? "" : gun.GetClassname();
+		if (!(cls in Muzzles) || ::HyperPrize.Is(gun)) {
+			if (id in Clips)
+				delete Clips[id];
+			continue;
+		}
+		local clip = gun.Clip1();
+		if (id in Clips && Clips[id].gun == gun && clip < Clips[id].clip)
+			Muzzle(p, Muzzles[cls]);
+		Clips[id] <- { gun = gun, clip = clip };
+	}
+}
+
+function HyperFx::Muzzle(p, muzzle) {
+	local ang = p.EyeAngles();
+	local spot = p.EyePosition() + ang.Forward() * 34 + ang.Left() * 5 - Vector(0, 0, 8);
+	Flash(spot, muzzle.light, 2, muzzle.radius, MuzzleLife);
+	// A human's own gun already draws its flame from the viewmodel.
+	if (IsPlayerABot(p))
+		DispatchParticleEffect(muzzle.effect, spot, Vector(ang.x, ang.y, ang.z));
+}
+
+function HyperFx::Tick(now) {
+	Shots();
+	if (now < ScanAt)
+		return;
+	ScanAt = now + ScanEvery;
+	Track();
+}
+
+::HyperDM.Register(HyperFx);
