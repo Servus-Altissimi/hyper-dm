@@ -17,6 +17,10 @@ function HyperSkins::Precache() {
 	}
 }
 
+function HyperSkins::Has(name) {
+	return name == Names[HyperTeam.COMBINE] || name == Names[HyperTeam.REBELS];
+}
+
 function HyperSkins::Model(p) {
 	local id = p.entindex();
 	if (id in ::HyperChat.Model && ::HyperChat.ModelsFor(p).find(::HyperChat.Model[id]) != null)

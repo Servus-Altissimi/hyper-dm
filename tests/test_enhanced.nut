@@ -351,11 +351,11 @@ Run({
 		Check("own team model", p.model == "models/humans/group03/female_02.mdl");
 		Tick();
 		Check("a choice stays", p.model == "models/humans/group03/female_02.mdl");
-		Fire("player_say", { userid = 1, text = "!model default" });
+		Fire("player_say", { userid = 1, text = "!model teto" });
 		Tick();
 		Check("back to the skin", p.model == "models/teto.mdl");
 		Fire("player_say", { userid = 1, text = "!model list" });
-		Check("list", Has(Said(p), "male_01"));
+		Check("list", Has(Said(p), "teto") && Has(Said(p), "male_01") && !Has(Said(p), "miku"));
 	},
 
 	map_vote = function() {

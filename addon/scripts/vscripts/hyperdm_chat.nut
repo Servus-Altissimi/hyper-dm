@@ -59,19 +59,22 @@ function HyperChat::Tell(p, text) {
 }
 
 function HyperChat::ModelPath(name) {
-	if (Models.combine.find(name) != null)
+	if (Models.combine.find(name) != null || ::HyperSkins.Has(name))
 		return "models/" + name + ".mdl";
 	return "models/humans/group03/" + name + ".mdl";
 }
 
 function HyperChat::ModelsFor(p) {
 	if (!::HyperDM.Teamplay()) {
-		local all = clone Models.combine;
-		foreach (name in Models.rebels)
-			all.append(name);
+		local all = [ ::HyperSkins.Names[HyperTeam.COMBINE], ::HyperSkins.Names[HyperTeam.REBELS] ];
+		all.extend(Models.combine);
+		all.extend(Models.rebels);
 		return all;
 	}
-	return p.GetTeam() == HyperTeam.COMBINE ? Models.combine : Models.rebels;
+	local combine = p.GetTeam() == HyperTeam.COMBINE;
+	local own = [ ::HyperSkins.Names[combine ? HyperTeam.COMBINE : HyperTeam.REBELS] ];
+	own.extend(combine ? Models.combine : Models.rebels);
+	return own;
 }
 
 function HyperChat::Precache() {
@@ -226,17 +229,11 @@ function HyperChat::SetFov(p, words) {
 }
 
 function HyperChat::SetModelChoice(p, words) {
-	if (words.len() > 1 && words[1] == "default") {
-		if (p.entindex() in Model)
-			delete Model[p.entindex()];
-		Tell(p, "Back to your team's own model.");
-		return;
-	}
 	local options = ModelsFor(p);
 	if (words.len() < 2 || words[1] == "list") {
-		local list = "default";
+		local list = "";
 		foreach (name in options)
-			list += ", " + name;
+			list += (list == "" ? "" : ", ") + name;
 		Tell(p, "Models: " + list);
 		return;
 	}
