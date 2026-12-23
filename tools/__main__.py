@@ -1,4 +1,6 @@
 import argparse
+import bz2
+import hashlib
 import os
 import secrets
 import shutil
@@ -8,28 +10,117 @@ import struct
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools import assets as asset_files
+from tools import pack
+from tools.bundle import bundle
 
 ROOT = Path(__file__).resolve().parent.parent
 ADDON = ROOT / "addon"
 RUN = ROOT / "run"
 GAME = Path(os.environ.get("HL2DM", Path.home() / "servers/hl2dm"))
 TARGET = GAME / "hl2mp/custom/hyperdm"
+FX = GAME / "hl2mp/custom/hyperdm_fx"
+CLIENT = Path(os.environ.get("HL2DM_CLIENT", Path.home() / ".steam/steam/steamapps/common/Half-Life 2 Deathmatch"))
+PUBLISHED = ROOT / "host/published.txt"
+DOWNLOADS = "http://hyperlyfe.hs.vc/dl"
+# 12 against 12; the bot manager always keeps one slot free for a human.
+SLOTS = 25
 SQ = os.environ.get("SQ", "sq")
+# hyper<version>_<name of the stock map>
+MAPS = (ADDON / "cfg/hyperdm_mapcycle.txt").read_text().split()
+# Hundreds of small files download slowly one by one, so they go inside the maps. Anything larger downloads once for all maps.
+LOOSE = 100_000
+
+
+def needed(custom):
+    """What a player without the pack lacks, by its path in the game."""
+    files = {name: custom / "hyperdm" / name for name in asset_files.downloads()}
+    if pack.PACK.exists():
+        files = {name: custom / "hyperdm_fx" / name for name in pack.needs()} | files
+    return files
+
+
+def place(custom):
+    """Puts the mod, the pack and the maps in a custom folder. Returns what a player without the pack downloads, by its path in the game."""
+    mod, fx = custom / "hyperdm", custom / "hyperdm_fx"
+    for folder in (mod, fx):
+        if folder.exists():
+            shutil.rmtree(folder)
+    shutil.copytree(ADDON, mod, ignore=shutil.ignore_patterns("*.nav"))
+    (mod / "maps").mkdir(exist_ok=True)
+    if pack.PACK.exists():
+        shutil.copytree(pack.PACK, fx)
+    files = needed(custom)
+    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE}
+    inside = {name: path.read_bytes() for name, path in files.items() if name not in loose}
+    maps = {}
+    for name in MAPS:
+        stock = "dm_" + name.split("_", 1)[1]
+        lit = RUN / f"maps/{stock}.bsp"
+        source = lit if lit.exists() else GAME / f"hl2mp/maps/{stock}.bsp"
+        out = mod / f"maps/{name}.bsp"
+        out.write_bytes(bundle(source.read_bytes(), name, inside | {f"maps/{name}_particles.txt": pack.manifest().encode()}))
+        shutil.copyfile(ADDON / f"maps/{stock}.nav", out.with_suffix(".nav"))
+        out.with_suffix(".res").write_text(asset_files.res(loose))
+        maps[f"maps/{name}.bsp"] = out
+    return maps | loose
 
 
 def install(_args):
-    if TARGET.exists():
-        shutil.rmtree(TARGET)
-    shutil.copytree(ADDON, TARGET)
-    maps = TARGET / "maps"
-    maps.mkdir(exist_ok=True)
-    listing = asset_files.res(asset_files.downloads())
-    for name in (ADDON / "cfg/hyperdm_mapcycle.txt").read_text().split():
-        (maps / f"{name}.res").write_text(listing)
+    place(TARGET.parent)
     print(f"installed {TARGET}")
+
+
+def squeeze(job):
+    source, out = job
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(bz2.compress(source.read_bytes()))
+
+
+def print_of(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def stale(files):
+    """Downloads that changed since they were published under the same name. Players keep the first one they got."""
+    then = dict(reversed(line.split(" ", 1)) for line in PUBLISHED.read_text().splitlines())
+    return [name for name, path in files.items() if then.get(name, print_of(path)) != print_of(path)]
+
+
+def public(_args):
+    """Builds the public server's mod in run/public, and in run/public/dl the files its players download."""
+    out = RUN / "public"
+    if out.exists():
+        shutil.rmtree(out)
+    custom = out / "hl2mp/custom"
+    files = place(custom)
+    if white := [name for name, path in needed(custom).items() if name.endswith(".vmt") and "$pixshader" in path.read_text()]:
+        sys.exit("needs a shader, which the game does not download:\n" + "\n".join(white))
+    if old := stale(files):
+        sys.exit("changed under a name players already have, so rename these, and for a map raise the number in hyperdm_mapcycle.txt:\n" + "\n".join(old))
+    (out / "published.txt").write_text("".join(f"{print_of(path)} {name}\n" for name, path in sorted(files.items())))
+    config = custom / "hyperdm/cfg/hyperdm_server.cfg"
+    config.write_text(config.read_text().replace('sv_downloadurl ""', f'sv_downloadurl "{DOWNLOADS}"'))
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(squeeze, [(source, out / "dl" / f"{name}.bz2") for name, source in files.items()]))
+    print(f"built {out}: {len(files)} downloads, {sum(f.stat().st_size for f in (out / 'dl').rglob('*.bz2')) / 1e6:.1f} MB")
+
+
+def build_pack(_args):
+    pack.build()
+
+
+def client(_args):
+    out = CLIENT / "hl2mp/custom/hyperdm_fx"
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(pack.PACK, out)
+    (out / "cfg").mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "client/autoexec.cfg", out / "cfg/autoexec.cfg")
+    print(f"installed {out}")
 
 
 def assets(args):
@@ -38,8 +129,9 @@ def assets(args):
 
 
 def uninstall(_args):
-    if TARGET.exists():
-        shutil.rmtree(TARGET)
+    for folder in (TARGET, FX):
+        if folder.exists():
+            shutil.rmtree(folder)
     print(f"removed {TARGET}")
 
 
@@ -53,6 +145,8 @@ def command(ip, port, players, game_map, dev, extra=(), insecure=False):
     cmd = [str(GAME / "srcds_linux64"), "-game", "hl2mp", "-console", "-norestart", "-condebug",
            "+ip", ip, "-port", str(port), "+maxplayers", str(players),
            "+exec", "hyperdm_server", *extra,
+           # The engine resets some settings after +exec; this one runs at every map start.
+           "+servercfgfile", "hyperdm_match.cfg",
            "+rcon_password", password(), "+map", game_map]
     if dev:
         cmd.insert(5, "-dev")
@@ -75,6 +169,10 @@ def environment():
 
 def run(args):
     install(args)
+    with open(TARGET / "cfg/hyperdm_match.cfg", "a") as f:
+        for pair in args.cvar or []:
+            name, _, value = pair.partition("=")
+            f.write(f'{name} "{value}"\n')
     ip = args.ip or lan_ip()
     print(f"server at {ip}:{args.port}", flush=True)
     cmd = command(ip, args.port, args.players, args.map, args.dev, cvars(args.cvar), args.insecure)
@@ -195,7 +293,7 @@ def crashtest(args):
     results = []
     try:
         for i in range(1, args.runs + 1):
-            cmd = command(lan_ip(), args.port, 16, args.map, False, (STOCK_TDM if args.stock else ()) + cvars(args.cvar))
+            cmd = command(lan_ip(), args.port, SLOTS, args.map, False, (STOCK_TDM if args.stock else ()) + cvars(args.cvar))
             name = "stock" if args.stock else "mod"
             with open(RUN / f"crashtest_{name}_{i}.log", "w") as out:
                 proc = subprocess.Popen(cmd, env=environment(), cwd=GAME, stdout=out, stderr=subprocess.STDOUT)
@@ -250,13 +348,13 @@ def soak(args):
     local = GAME / "hl2mp/custom/zz_soak/scripts/vscripts"
     local.mkdir(parents=True, exist_ok=True)
     (local / "hyperdm_local.nut").write_text(f"::HyperBots.WaitForHumans = false;\n::HyperBots.Fill = {args.bots};\n"
-                                             "if (\"HyperDirector\" in getroottable()) {\n\t::HyperDirector.NeedHumans = false;\n\t::HyperDirector.First = 20.0;\n}\n")
+                                             "if (\"HyperSupply\" in getroottable()) {\n\t::HyperSupply.NeedHumans = false;\n}\n")
     if args.stock and TARGET.exists():
         TARGET.rename(aside)
     elif not args.stock:
         install(args)
     extra = (STOCK_TDM + ("+hl2mp_bot_quota", str(args.bots)) if args.stock else ()) + cvars(args.cvar)
-    cmd = command(lan_ip(), args.port, 16, args.map, False, extra)
+    cmd = command(lan_ip(), args.port, SLOTS, args.map, False, extra)
     name = "stock" if args.stock else "mod"
     log = RUN / f"soak_{name}_{args.port}.log"
     deadline = time.time() + args.minutes * 60
@@ -328,7 +426,10 @@ def main():
     parser = argparse.ArgumentParser(prog="python3 -m tools")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("install").set_defaults(func=install)
+    sub.add_parser("public").set_defaults(func=public)
     sub.add_parser("uninstall").set_defaults(func=uninstall)
+    sub.add_parser("pack").set_defaults(func=build_pack)
+    sub.add_parser("client").set_defaults(func=client)
     sub.add_parser("test").set_defaults(func=test)
     p = sub.add_parser("assets")
     p.add_argument("only", nargs="*")
@@ -338,7 +439,7 @@ def main():
     p.set_defaults(func=smoke)
     p = sub.add_parser("crashtest")
     p.add_argument("--port", type=int, default=27030)
-    p.add_argument("--map", default="dm_lockdown")
+    p.add_argument("--map", default=MAPS[0])
     p.add_argument("--kills", type=int, default=30)
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--stock", action="store_true")
@@ -346,17 +447,17 @@ def main():
     p.set_defaults(func=crashtest)
     p = sub.add_parser("soak")
     p.add_argument("--port", type=int, default=27030)
-    p.add_argument("--map", default="dm_lockdown")
+    p.add_argument("--map", default=MAPS[0])
     p.add_argument("--minutes", type=float, default=10)
-    p.add_argument("--bots", type=int, default=8)
+    p.add_argument("--bots", type=int, default=24)
     p.add_argument("--stock", action="store_true")
     p.add_argument("--cvar", action="append", metavar="NAME=VALUE", help="extra server cvar, repeatable")
     p.set_defaults(func=soak)
     p = sub.add_parser("run")
-    p.add_argument("--map", default="dm_lockdown")
+    p.add_argument("--map", default=MAPS[0])
     p.add_argument("--ip", help="address to bind, the LAN address by default")
     p.add_argument("--port", type=int, default=27015)
-    p.add_argument("--players", type=int, default=16)
+    p.add_argument("--players", type=int, default=SLOTS)
     p.add_argument("--bots", type=int, default=0)
     p.add_argument("--dev", action="store_true")
     p.add_argument("--insecure", action="store_true", help="no VAC, so a client started outside Steam can join")
@@ -370,4 +471,5 @@ def main():
     args.func(args)
 
 
-main()
+if __name__ == "__main__":
+    main()
