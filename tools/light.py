@@ -137,8 +137,19 @@ def pooled(e, bright, near=170):
 
 def soften(e, core=32):
     """Without a core a wall next to a lamp burns out white. The light 100 units away stays the same."""
-    if float(e["_quadratic_attn"] or 0) and float(e.get("_constant_attn") or 0) < core * core:
+    if float(e.get("_quadratic_attn") or 0) and float(e.get("_constant_attn") or 0) < core * core:
         e["_constant_attn"] = str(int(core * core * float(e["_quadratic_attn"])))
+
+
+def calm(entities, gain=0.75):
+    """Orange burns out to yellow sooner than the other colours, so its lamps are dimmer and have a wider core."""
+    for e in entities:
+        if e["classname"] not in ("light", "light_spot"):
+            continue
+        *color, bright = (float(v) for v in e["_light"].split())
+        if tuple(color) in (SODIUM, AMBER, EMBER):
+            e["_light"] = text((*color, round(bright * gain, 1)))
+            soften(e, 48)
 
 
 def relight(entities, look):
@@ -218,6 +229,7 @@ def make(name, fast=False):
     more, static = wake((world.paths, taken), world.static, look)
     entities += more + [{"classname": "light_spot" if "_cone" in keys else "light", "origin": at, "_light": text((*color, bright)), "_quadratic_attn": "1", "_constant_attn": "1000"} | keys
                         for at, color, bright, keys in look.add]
+    calm(entities)
     sky_name = f"hyper_{name}_"
     entities[0] |= {"skyname": sky_name}
     layers = lights.read(entities)
