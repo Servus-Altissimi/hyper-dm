@@ -54,7 +54,8 @@ def place(custom):
     if pack.PACK.exists():
         shutil.copytree(pack.PACK, fx)
     files = needed(custom)
-    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE}
+    # The relief of walls is shared by the maps, so it stays outside them whatever its size.
+    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf")}
     inside = {name: path.read_bytes() for name, path in files.items() if name not in loose}
     maps = {}
     for name in MAPS:

@@ -15,12 +15,14 @@ from pathlib import Path
 
 import numpy as np
 
+from tools import pack, puddles, relief, shafts
 from tools.vrad import bsp as b
 from tools.vrad import cubemap, game, heaven, lights, scene
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "run/maps"
 WORK = ROOT / "run/light"
+MADE = ROOT / "run/relief"
 GAME = Path(os.environ.get("HL2DM", Path.home() / "servers/hl2dm"))
 CLIENT = Path(os.environ.get("HL2DM_CLIENT", Path.home() / ".steam/steam/steamapps/common/Half-Life 2 Deathmatch"))
 
@@ -70,34 +72,37 @@ class Look:
     clouds: tuple = (0.02, 0.05, 0.06)
     disk: float = 0.02
     glow: dict = field(default_factory=dict)
+    puddles: int = 0
+    shafts: int = 12
+    cones: int = 24
 
 
 NIGHT = dict(top=(0.004, 0.018, 0.035), low=(0.03, 0.12, 0.15), stars=0.9, clouds=(0.012, 0.035, 0.045))
 
 LOOKS = {
     "lockdown": Look(
-        aim=(-24, 200), sun=(150, 215, 255), level=420, air=1.5, fog=(300, 4200, 0.55), haze=(16, 46, 56), **NIGHT,
+        puddles=15, aim=(-24, 200), sun=(150, 215, 255), level=420, air=1.5, fog=(300, 4200, 0.55), haze=(16, 46, 56), **NIGHT,
         warm=(SODIUM, 1.4), cool=(TEAL, 1.3), mint=(MINT, 0.9), white=(AMBER, 1.0),
         lamps={"prison_flourescentlight001b": Lamp(MINT, 130, skin=1, every=3), "prison_flourescentlight001a": Lamp(MINT, 130, skin=1, every=3),
                "prison_cagedlight001a": Lamp(EMBER, 90, every=2)}),
     "overwatch": Look(
-        aim=(-36, 50), sun=(150, 210, 255), level=560, air=3.0, fog=(600, 7000, 0.75), haze=(18, 50, 62), **NIGHT,
+        shafts=0, puddles=18, aim=(-36, 50), sun=(150, 210, 255), level=560, air=3.0, fog=(600, 7000, 0.75), haze=(18, 50, 62), **NIGHT,
         warm=(SODIUM, 1.6), mint=(MINT, 1.8), lamps={"lamppost03a_off": Lamp(SODIUM, 3600, down=20, arm=(0, 95, 435), glow=0.9)}),
     "powerhouse": Look(
-        aim=(-20, 225), sun=(255, 160, 80), level=1500, air=0.55, top=(0.05, 0.16, 0.24), low=(0.9, 0.42, 0.16), clouds=(0.10, 0.10, 0.13),
+        puddles=15, aim=(-20, 225), sun=(255, 160, 80), level=1500, air=0.55, top=(0.05, 0.16, 0.24), low=(0.9, 0.42, 0.16), clouds=(0.10, 0.10, 0.13),
         fog=(400, 4200, 0.5), haze=(40, 52, 56), warm=(SODIUM, 1.15), cool=(TEAL, 1.35), mint=(MINT, 1.3)),
     "resistance": Look(
-        aim=(-32, 140), sun=(120, 210, 255), level=300, air=1.8, fog=(300, 4500, 0.7), haze=(14, 44, 54), **NIGHT,
+        puddles=9, aim=(-32, 140), sun=(120, 210, 255), level=300, air=1.8, fog=(300, 4500, 0.7), haze=(14, 44, 54), **NIGHT,
         warm=(SODIUM, 1.5), cool=(TEAL, 1.4), mint=(MINT, 1.3)),
     "runoff": Look(
-        aim=(-31, 207), sun=(255, 160, 80), level=1300, air=1.7, top=(0.035, 0.15, 0.24), low=(0.75, 0.42, 0.24), clouds=(0.10, 0.13, 0.17),
+        shafts=0, aim=(-31, 207), sun=(255, 160, 80), level=1300, air=1.7, top=(0.035, 0.15, 0.24), low=(0.75, 0.42, 0.24), clouds=(0.10, 0.13, 0.17),
         fog=(700, 11000, 0.7), haze=(120, 92, 72), warm=(SODIUM, 1.6), mint=(MINT, 1.6), red=(RED, 1.5), floor=(0.012, 0.018, 0.022)),
     "steamlab": Look(
-        aim=(-24, 199), sun=(255, 150, 60), level=1700, air=0.8, top=(0.05, 0.16, 0.24), low=(0.8, 0.42, 0.18), clouds=(0.10, 0.10, 0.13),
+        puddles=15, aim=(-24, 199), sun=(255, 150, 60), level=1700, air=0.8, top=(0.05, 0.16, 0.24), low=(0.8, 0.42, 0.18), clouds=(0.10, 0.10, 0.13),
         fog=(400, 4000, 0.5), haze=(26, 48, 50), warm=(SODIUM, 1.9), cool=(TEAL, 2.0), mint=(MINT, 1.9), white=(AMBER, 1.6),
         lamps={"prison_flourescentlight001a": Lamp(MINT, 160, skin=1, every=2), "lab_flourescentlight001b": Lamp(MINT, 160, every=2)}),
     "underpass": Look(
-        aim=(-58, 145), sun=(255, 224, 170), level=1150, air=1.0, top=(0.05, 0.19, 0.34), low=(0.46, 0.60, 0.64), clouds=(0.32, 0.36, 0.40),
+        puddles=15, aim=(-58, 145), sun=(255, 224, 170), level=1150, air=1.0, top=(0.05, 0.19, 0.34), low=(0.46, 0.60, 0.64), clouds=(0.32, 0.36, 0.40),
         fog=(600, 8000, 0.5), haze=(112, 136, 138), warm=(SODIUM, 1.9), cool=(TEAL, 2.0), mint=(MINT, 1.8), white=(AMBER, 1.8), red=(RED, 1.5)),
 }
 
@@ -152,6 +157,19 @@ def calm(entities, gain=0.75):
             soften(e, 48)
 
 
+def deepen(files, names):
+    """Water that only had a faint cubemap mirrors what is around it instead."""
+    out = {}
+    for name in names:
+        path = f"materials/{name.lower()}.vmt"
+        shader, keys = game.Materials(files).read(name.lower())
+        if shader == "water" and "$envmap" in keys and "$reflecttexture" not in keys:
+            body = files.read(path).decode("latin1").rstrip()
+            more = {"$reflecttexture": "_rt_WaterReflection", "$reflectamount": "0.7", "$reflecttint": "[ 1 0.95 0.9 ]", "$reflectentities": "1"}
+            out[path] = (body.removesuffix("}") + '\t"insert"\n\t{\n' + "".join(f'\t\t"{k}" "{v}"\n' for k, v in more.items()) + "\t}\n}\n").encode("latin1")
+    return out
+
+
 def relight(entities, look):
     lamps = []
     for e in entities:
@@ -163,6 +181,8 @@ def relight(entities, look):
             e["_light"] = text((*color, round(pooled(e, bright), 1)))
             soften(e)
             lamps.append((scene.vector(e["origin"]), color))
+        elif name == "water_lod_control":
+            e |= {"cheapwaterstartdistance": "3000", "cheapwaterenddistance": "4000"}
         elif name == "env_sun":
             e |= {"pitch": str(look.aim[0]), "angles": f"0 {look.aim[1]} 0", "rendercolor": text(look.sun), "overlaycolor": text(look.sun)}
         elif name in ("env_fog_controller", "sky_camera"):
@@ -217,10 +237,16 @@ def make(name, fast=False):
 
     bsp = b.Bsp(GAME / f"hl2mp/maps/{old}.bsp")
     files = game.Files(CLIENT, bsp.pak())
+    made = relief.dress(bsp, files, MADE)
+    files.extra |= made
+    made |= deepen(files, bsp.names())
+    say(f"{len(made)} materials with relief")
     if not fast:
         b_faces = len(bsp.lumps[b.TEXINFO])
         scene.refine(bsp, 8)
         say(f"finer light grid, {(len(bsp.lumps[b.TEXINFO]) - b_faces) // b.TEX.itemsize} new texture placements")
+    wet = puddles.spots(bsp, look.puddles, sum(map(ord, name)))
+    made |= puddles.lay(bsp, name, wet)
     world = scene.Scene(bsp, files, look.glow)
     say(f"{world.count} points in {sum(len(t[0]) for t in world.tris)} triangles")
 
@@ -232,6 +258,7 @@ def make(name, fast=False):
     calm(entities)
     sky_name = f"hyper_{name}_"
     entities[0] |= {"skyname": sky_name}
+    entities += shafts.cones(entities, look.cones)
     layers = lights.read(entities)
     towards = lights.aim({"pitch": look.aim[0], "angles": f"0 {look.aim[1]} 0"})
     paint = dict(top=look.top, low=look.low, lamp=-towards, glow=(np.array(look.sun) / 255) ** 2.2, disk=look.disk, cover=look.cover, clouds=look.clouds, stars=look.stars)
@@ -242,6 +269,8 @@ def make(name, fast=False):
     sky = lights.sky(lambda d: np.minimum(heaven.paint(d, **paint | {"stars": 0}), 1.0) * look.air)
     quality = dict(samples=100, shadows=8, bounces=2) if fast else dict(samples=576, shadows=32, bounces=4)
     tool, out = program(), {}
+    entities += shafts.beams(bsp, world, towards, look.sun, look.shafts)
+    say(f"{sum(e.get('model', '').endswith('sunshaft.mdl') for e in entities)} shafts of light")
     world.pack(WORK / f"{name}.scene", layers[0], sky, **quality)
     for style, own in layers.items():
         source = WORK / f"{name}.scene"
@@ -264,8 +293,9 @@ def make(name, fast=False):
     games = world.store(out, lights.world(bsp, layers, ambient))
     games["sprp"][2] = games["sprp"][2][:-static.nbytes] + static.tobytes()
     bsp.set_entities([list(e.items()) for e in entities])
-    pak = world.pak | heaven.files(sky_name, paint)
+    pak = world.pak | made | heaven.files(sky_name, paint)
     pak |= cubemap.shoot(bsp, pak, old, lambda cams: shots(name, cams))
+    pak |= puddles.mirrors(name, wet, lambda cams: shots(name, cams))
     bsp.set_pak(pak)
     target = OUT / f"{old}.bsp"
     bsp.write(target, games)
@@ -295,6 +325,10 @@ def main():
         if name not in LOOKS:
             sys.exit(f"no map {name}; there are {', '.join(LOOKS)}")
         make(name, args.fast)
+    puddles.textures(MADE)
+    relief.grains(MADE)
+    shafts.build(MADE)
+    pack.relief()
 
 
 if __name__ == "__main__":

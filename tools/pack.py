@@ -13,7 +13,7 @@ SOURCES = ROOT / "run/mmod/e"
 BLOOD = Path.home() / "projects/games/stigma3d/assets/mods"
 FOLIAGE = ROOT / "run/workshop/extracted/3833100610/files"
 PACK = ROOT / "run/pack"
-BUDGET = 70_000_000
+BUDGET = 90_000_000
 GUN_LIGHT = 2.2
 # Units from the viewer at which the glowing eyes start to show.
 EYE_NEAR = 60
@@ -349,6 +349,11 @@ def needs():
     return sorted(found)
 
 
+def relief():
+    """The relief of walls and floors that tools.light made, which the maps share."""
+    shutil.copytree(ROOT / "run/relief", PACK, dirs_exist_ok=True)
+
+
 def size(files):
     return sum((PACK / f).stat().st_size for f in files)
 
@@ -382,6 +387,7 @@ def build():
     print(f"cut up {corpse.build(PACK)} bodies", flush=True)
     print(f"sharpened {world.build(PACK)} world materials", flush=True)
     shrink()
+    relief()
     files = needs()
     everything = [p.relative_to(PACK) for p in PACK.rglob("*") if p.is_file()]
     total = size(everything)

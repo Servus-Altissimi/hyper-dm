@@ -1,0 +1,146 @@
+"""Puddles on the floors of a map: overlays that mirror the room, seen from where each one lies."""
+import struct
+
+import numpy as np
+
+from tools import vtf
+from tools.vrad import bsp as b
+from tools.vrad import cubemap
+
+SHAPES = 3
+SIDE = 256
+MIRROR = 64
+OVERLAY = np.dtype([("id", "<i4"), ("tex", "<i2"), ("count", "<u2"), ("faces", "<64i4"), ("u", "<2f4"), ("v", "<2f4"), ("corners", "<(4,3)f4"), ("at", "<3f4"), ("up", "<3f4")])
+HOME = "hyperdm/world"
+MATERIAL = """LightmappedGeneric
+{
+	"$basetexture" "%s/puddle%d"
+	"$translucent" "1"
+	"$envmap" "%s/%s"
+	"$envmaptint" "[ %.2f %.2f %.2f ]"
+	"$fresnelreflection" "0.5"
+	"$surfaceprop" "water"
+}
+"""
+
+
+def shape(seed):
+    """Dark water with a damp rim. The alpha is how wet the floor is."""
+    rng = np.random.default_rng(seed + 11)
+    y, x = np.meshgrid(*[np.linspace(-1, 1, SIDE)] * 2, indexing="ij")
+    f = np.fft.fftfreq(SIDE) * SIDE
+    r = np.hypot(*np.meshgrid(f, f))
+    r[0, 0] = 1
+    noise = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((SIDE, SIDE))) / r ** 1.9 * (r > 0.5)))
+    level = 0.62 - np.hypot(x, y) + 0.2 * noise / noise.std()
+    fade = np.clip((1 - np.maximum(abs(x), abs(y))) * 8, 0, 1)
+    wet = (0.38 * np.clip((level + 0.16) / 0.2, 0, 1) + 0.5 * np.clip(level / 0.05, 0, 1)) * fade
+    out = np.zeros((SIDE, SIDE, 4), np.uint8)
+    out[..., :3] = 20, 22, 24
+    out[..., 3] = np.clip(wet, 0, 1) * 255
+    return out
+
+
+def textures(made):
+    for i in range(SHAPES):
+        path = made / f"materials/{HOME}/puddle{i}.vtf"
+        if not path.exists():
+            vtf.write(path, shape(i))
+            vtf.clamp(path)
+            vtf.compress(path)
+
+
+def floors(bsp):
+    """Flat floors by height: {height: [(face, outline)]}."""
+    faces, tex, world = bsp.array(b.FACES, b.FACE), bsp.array(b.TEXINFO, b.TEX), bsp.array(b.MODELS, b.MODEL)[0]
+    edges, surf, verts, planes = bsp.array(b.EDGES, "<2u2"), bsp.array(b.SURFEDGES, "<i4"), bsp.array(b.VERTS, "<3f4"), bsp.array(b.PLANES, b.PLANE)
+    out = {}
+    for i in range(world["face"], world["face"] + world["faces"]):
+        f = faces[i]
+        if f["disp"] >= 0 or tex[f["tex"]]["flags"] & (b.SKY | b.SKY2D | b.NODRAW | b.NOLIGHT | 0x10 | 8):
+            continue
+        if planes[f["plane"]]["n"][2] < 0.999:
+            continue
+        points = verts[[edges[abs(e)][int(e < 0)] for e in surf[f["edge"]:f["edge"] + f["edges"]]]]
+        out.setdefault(round(float(points[0, 2]), 1), []).append((i, points[:, :2]))
+    return out
+
+
+def inside(points, outline):
+    a, c = outline, np.roll(outline, -1, 0)
+    side = (c[:, 0] - a[:, 0])[None] * (points[:, 1:2] - a[:, 1]) - (c[:, 1] - a[:, 1])[None] * (points[:, :1] - a[:, 0])
+    return (side >= -0.01).all(1) | (side <= 0.01).all(1)
+
+
+def spots(bsp, count, seed, away=()):
+    """Places for puddles that lie on floor almost to their edges: (middle, half width, half depth, turn, faces)."""
+    rng, found, choices, levels = np.random.default_rng(seed), [], [], floors(bsp)
+    for z, group in levels.items():
+        for face, outline in group:
+            size = np.ptp(outline, 0)
+            choices.append((size.prod(), z, outline.min(0), size))
+    weight = np.array([c[0] for c in choices])
+    for _ in range(count * 150):
+        if len(found) == count:
+            break
+        _, z, low, size = choices[rng.choice(len(choices), p=weight / weight.sum())]
+        at, half, angle = low + rng.random(2) * size, rng.uniform(80, 180) * np.array([1, rng.uniform(0.6, 0.95)]), rng.uniform(0, 2 * np.pi)
+        spot = np.array([*at, z])
+        if any(np.linalg.norm(spot - f[0]) < 480 for f in found) or any(np.linalg.norm(spot - a) < 40 for a in away):
+            continue
+        across = np.array([np.cos(angle), np.sin(angle)])
+        s, t = np.meshgrid(np.linspace(-0.8, 0.8, 9), np.linspace(-0.8, 0.8, 9))
+        grid = at + s.reshape(-1, 1) * half[0] * across + t.reshape(-1, 1) * half[1] * np.array([-across[1], across[0]])
+        hits = [(face, inside(grid, outline)) for face, outline in levels[z]]
+        hits = [(face, h) for face, h in hits if h.any()]
+        if hits and len(hits) <= 60 and np.any([h for _, h in hits], 0).mean() > 0.9:
+            found.append((spot, half, across, [face for face, _ in hits]))
+    return found
+
+
+def lay(bsp, name, found, tint=(1.5, 1.5, 1.5)):
+    """Adds the overlays to the map. Returns their materials."""
+    tex, data, names = bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
+    old, out = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY), {}
+    rows, more, datas = np.zeros(len(found), OVERLAY), np.zeros(len(found), b.TEX), np.zeros(len(found), b.DATA)
+    first = int(old["id"].max(initial=0)) + 1000
+    for i, (at, half, across, faces) in enumerate(found):
+        path = f"{HOME}/wet/{name}_{i}"
+        out[f"materials/{path}.vmt"] = (MATERIAL % (HOME, i % SHAPES, f"{HOME}/wet", f"{name}_{i}_see", *tint)).encode()
+        datas[i] = ((0.02, 0.02, 0.02), len(names), SIDE, SIDE, SIDE, SIDE)
+        names.append(path)
+        more[i]["data"] = len(data) + i
+        row = rows[i]
+        row["id"], row["tex"], row["count"], row["faces"][:len(faces)] = first + i, len(tex) + i, len(faces), faces
+        row["u"], row["v"], row["at"], row["up"] = (0, 1), (0, 1), at, (0, 0, 1)
+        row["corners"][:, :2] = np.array([(-1, -1), (-1, 1), (1, 1), (1, -1)]) * half
+        row["corners"][:2, 2] = across
+    bsp.lumps[b.OVERLAYS] = old.tobytes() + rows.tobytes()
+    if bsp.lumps[b.FADES]:
+        bsp.lumps[b.FADES] += struct.pack("<2f", -1, 0) * len(found)
+    bsp.lumps[b.TEXINFO], bsp.lumps[b.TEXDATA] = np.concatenate([tex, more]).tobytes(), np.concatenate([data, datas]).tobytes()
+    bsp.set_names(names)
+    return out
+
+
+def mirrors(name, found, see):
+    """The picture each puddle reflects. see(cameras) returns pictures. The game takes these only as floats while it draws in HDR."""
+    seen, out = see([c for at, *_ in found for c in cubemap.cameras(at + [0, 0, 20], MIRROR)]) if found else [], {}
+    for i in range(len(found)):
+        # Rounding to few digits packs the floats much smaller.
+        sides = [np.rot90(rounded(p[..., :3]), v[3])[:, ::-1] for p, v in zip(seen[6 * i:6 * i + 6], cubemap.VIEWS)]
+        for end, kind in ((".vtf", 13), (".hdr.vtf", cubemap.FLOATS)):
+            out[f"materials/{HOME}/wet/{name}_{i}_see{end}"] = cubemap.fill(blank(kind), sides)
+    return out
+
+
+def rounded(a, bits=5):
+    part, power = np.frexp(a)
+    return np.ldexp(np.round(part * 2 ** bits) / 2 ** bits, power)
+
+
+def blank(kind):
+    """An empty cubemap texture."""
+    mips = MIRROR.bit_length()
+    head = struct.pack("<4s3I2HI2H4x3f4xfiBiBBH", b"VTF\0", 7, 2, 80, MIRROR, MIRROR, 0x400C, 1, 0, 0.5, 0.5, 0.5, 1.0, kind, mips, -1, 0, 0, 1)
+    return head.ljust(80, b"\0") + bytes(7 * sum(vtf.mip_size(kind, MIRROR >> i, MIRROR >> i) for i in range(mips)))

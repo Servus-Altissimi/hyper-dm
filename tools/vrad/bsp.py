@@ -10,6 +10,7 @@ ENTITIES, PLANES, TEXDATA, VERTS, NODES, TEXINFO, FACES, LIGHTING, LEAVES = 0, 1
 EDGES, SURFEDGES, MODELS, WORLDLIGHTS, LEAFBRUSHES, BRUSHES, SIDES = 12, 13, 14, 15, 17, 18, 19
 DISPS, FACE_NORMALS, FACE_NORMAL_AT, DISP_VERTS, GAME, PAK, CUBEMAPS, NAMES, NAME_AT = 26, 30, 31, 33, 35, 40, 42, 43, 44
 AMBIENT_AT_HDR, AMBIENT_AT, LIGHTING_HDR, WORLDLIGHTS_HDR, AMBIENT_HDR, AMBIENT, FACES_HDR = 51, 52, 53, 54, 55, 56, 58
+OVERLAYS, FADES = 45, 60
 
 PLANE = np.dtype([("n", "<3f4"), ("d", "<f4"), ("type", "<i4")])
 FACE = np.dtype([("plane", "<u2"), ("side", "u1"), ("on_node", "u1"), ("edge", "<i4"), ("edges", "<i2"), ("tex", "<i2"), ("disp", "<i2"), ("fog", "<i2"),
