@@ -97,8 +97,8 @@ LOOKS = {
         fog=(400, 4000, 0.5), haze=(26, 48, 50), warm=(SODIUM, 1.9), cool=(TEAL, 2.0), mint=(MINT, 1.9), white=(AMBER, 1.6),
         lamps={"prison_flourescentlight001a": Lamp(MINT, 160, skin=1, every=2), "lab_flourescentlight001b": Lamp(MINT, 160, every=2)}),
     "underpass": Look(
-        aim=(-42, 145), sun=(125, 210, 255), level=420, air=1.8, fog=(400, 5000, 0.6), haze=(16, 46, 56), **NIGHT,
-        warm=(SODIUM, 1.9), cool=(TEAL, 2.0), mint=(MINT, 1.8), white=(AMBER, 1.8), red=(RED, 1.5)),
+        aim=(-58, 145), sun=(255, 224, 170), level=1150, air=1.0, top=(0.05, 0.19, 0.34), low=(0.46, 0.60, 0.64), clouds=(0.32, 0.36, 0.40),
+        fog=(600, 8000, 0.5), haze=(112, 136, 138), warm=(SODIUM, 1.9), cool=(TEAL, 2.0), mint=(MINT, 1.8), white=(AMBER, 1.8), red=(RED, 1.5)),
 }
 
 
