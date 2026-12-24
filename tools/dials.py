@@ -86,15 +86,15 @@ def rgb(color):
 
 
 def sheet():
-    amber, dark = rgb(hud.AMBER), rgb(hud.PANEL)
-    page = Image.new("RGBA", SHEET, (*amber, 0))
+    light, dark = rgb(hud.BONE), rgb(hud.PANEL)
+    page = Image.new("RGBA", SHEET, (*light, 0))
     pen = ImageDraw.Draw(page)
     face = ImageFont.truetype(hud.ROOT / "client/resource/Poppins-700.ttf", 66)
     for i in range(10):
-        pen.text((DIGIT[0] * (i + 0.5), DIGIT[1] / 2), str(i), font=face, fill=(*amber, 255), anchor="mm")
+        pen.text((DIGIT[0] * (i + 0.5), DIGIT[1] / 2), str(i), font=face, fill=(*light, 255), anchor="mm")
     for i, name in enumerate(PLATES):
         icon = np.array(logo.draw(ET.parse(hud.ART / f"icon_{name}.svg").getroot(), ICON, ICON))
-        icon[..., :3] = amber
+        icon[..., :3] = light
         page.paste(Image.fromarray(icon), (i * ICON, DIGIT[1]))
     dot = logo.draw(ET.parse(hud.ART / "dot.svg").getroot(), *DOT[2:])
     page.paste(dot, DOT[:2])
@@ -211,7 +211,7 @@ def build(pack):
     vtf.write(pack / f"{HOME}sheet.vtf", sheet())
     noise = np.random.default_rng(2).normal(127.5, GRAIN, (256, 256)).clip(0, 255).round().astype(np.uint8)
     vtf.write(pack / f"{HOME}grain.vtf", np.repeat(noise[..., None], 3, 2))
-    red = " ".join(f"{b / a:.2f}" for a, b in zip(rgb(hud.AMBER), rgb(hud.BLOOD)))
+    red = " ".join(f"{b / a:.2f}" for a, b in zip(rgb(hud.BONE), rgb(hud.BLOOD)))
     for name, text in {"sheet": FLAT % "", "hurt": FLAT % f'\t"$color2" "[{red}]"\n', "hold": HOLD, "grain": NOISE}.items():
         (pack / f"{HOME}{name}.vmt").write_text(text)
 
