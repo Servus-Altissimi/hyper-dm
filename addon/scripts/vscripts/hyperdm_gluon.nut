@@ -3,6 +3,8 @@ const GLUON_DAMAGE = 1024;
 // Half-Life's gluon gun, for whoever carries the match's great gun (hyperdm_prize.nut): the same range and splash size, about twice the damage, and it runs dry.
 ::HyperGluon <- {
 	Id = "gluon",
+	// The game has no kill icon for it; this is the energy ball.
+	Icon = "combine_ball",
 	Range = 2048.0,
 	Every = 0.1,
 	Damage = 32,
@@ -100,7 +102,7 @@ function HyperGluon::Burn(p, victim, damage, dir, spot) {
 			return;
 		Burnt[victim.entindex()] <- Time();
 	}
-	victim.TakeDamageEx(p, p, ::HyperPrize.Gun, dir * (Push * damage), spot, damage, GLUON_DAMAGE);
+	victim.TakeDamageEx(::HyperDM.Blame(p, Icon), p, ::HyperPrize.Gun, dir * (Push * damage), spot, damage, GLUON_DAMAGE);
 }
 
 // Half-Life's beam blows its victims apart.

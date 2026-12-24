@@ -16,6 +16,8 @@ enum HyperMask { BRUSH = 16395, SOLID = 33636363, SHOT = 1174421507 }
 	Roster = null,
 	Userids = {},
 	Texts = {},
+	Blamed = {},
+	BlamedAt = -1.0,
 	Health = {},
 	LastHurt = null,
 	LastTick = 0.0,
@@ -44,6 +46,17 @@ function HyperDM::Register(feature) {
 	__CollectGameEventCallbacks(feature);
 	if ("Precache" in feature)
 		try { feature.Precache(); } catch (e) { Log("precache failed: " + e); }
+}
+
+// What to deal damage with, so that the game's kill feed shows its icon of this name. It stands where the attacker does, as the victim is told where from.
+function HyperDM::Blame(p, name) {
+	if (!(name in Blamed) || !Blamed[name].IsValid()) {
+		Blamed[name] <- SpawnEntityFromTable("info_target", { origin = p.GetCenter() });
+		Blamed[name].KeyValueFromString("classname", name);
+	}
+	Blamed[name].SetAbsOrigin(p.GetCenter());
+	BlamedAt = Time();
+	return Blamed[name];
 }
 
 function HyperDM::EnsureTick() {

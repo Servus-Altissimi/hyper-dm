@@ -6,6 +6,8 @@ const AK_ACTIVE = 2;
 ::HyperAk <- {
 	Id = "ak",
 	Weapon = "weapon_cubemap",
+	// The kill feed of the game has none for this gun.
+	Icon = "ar2",
 	Every = 0.08,
 	Damage = 34.0,
 	// Kills through a full suit.
@@ -77,7 +79,7 @@ function HyperAk::Land(p, gun, hand, shot, damage, more) {
 		head = (way - shot.dir * way.Dot(shot.dir)).Length() < HeadSize;
 		NetProps.SetPropInt(struck, "m_LastHitGroup", head ? AK_HEAD : 0);
 	}
-	struck.TakeDamageEx(p, p, gun, shot.dir * 1500.0, t.pos, head ? damage * more : damage, HyperDmg.BULLET);
+	struck.TakeDamageEx(gun.GetClassname() == Weapon ? ::HyperDM.Blame(p, Icon) : p, p, gun, shot.dir * 1500.0, t.pos, head ? damage * more : damage, HyperDmg.BULLET);
 }
 
 // A random direction within a cone around the aim.

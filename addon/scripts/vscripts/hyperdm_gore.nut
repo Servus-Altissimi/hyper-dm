@@ -97,7 +97,8 @@ function HyperGore::OnGameEvent_player_death(params) {
 	if (id in Drips)
 		delete Drips[id];
 	local weapon = ("weapon" in params) ? params.weapon : "";
-	if (Dissolves.find(weapon) != null)
+	// A real ball, not a gun that goes by its icon.
+	if (Dissolves.find(weapon) != null && ::HyperDM.BlamedAt != Time())
 		return;
 	local spot = p.GetCenter() + Vector(0, 0, 12);
 	Splat(spot, hit.dir, SprayReach * 1.5, "l");

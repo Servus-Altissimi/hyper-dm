@@ -5,6 +5,8 @@ const TAU_STOP = 4;
 // Half-Life's tau cannon, for whoever carries the match's great gun (hyperdm_prize.nut).
 ::HyperTau <- {
 	Id = "tau",
+	// The game has no kill icon for it; this is the energy ball.
+	Icon = "combine_ball",
 	Cells = 100.0,
 	Refill = 6.0,
 	RefillWait = 1.0,
@@ -111,7 +113,7 @@ function HyperTau::Beam(from, to, look) {
 function HyperTau::Burn(p, victim, damage, dir, spot) {
 	if (victim.IsPlayer() && !::HyperDM.Enemy(p, victim))
 		return;
-	victim.TakeDamageEx(p, p, ::HyperPrize.Gun, dir * (damage * 60.0), spot, damage, TAU_BEAM);
+	victim.TakeDamageEx(::HyperDM.Blame(p, Icon), p, ::HyperPrize.Gun, dir * (damage * 60.0), spot, damage, TAU_BEAM);
 }
 
 function HyperTau::Blast(p, spot, damage, reach) {
