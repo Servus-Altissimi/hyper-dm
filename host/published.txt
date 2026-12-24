@@ -681,6 +681,8 @@ ca056be3012de424 materials/models/weapons/w_egon/w_egon_reference.vmt
 8e100fa038f8382b materials/models/weapons/w_models/portalgun/w_portalgun.vtf
 f1d98f00aefcc575 materials/sprites/hyperdm_eye.vmt
 918fb50e928a3ed9 materials/sprites/hyperdm_eye.vtf
+6ba4a72fb8b41a97 materials/sprites/hyperdm_print.vmt
+36390744d61986fb materials/sprites/hyperdm_print.vtf
 e90a33001decbc0d models/gibsplat2/gibs/brain.dx90.vtx
 45940b222e4d39ee models/gibsplat2/gibs/brain.mdl
 8d7e6408b0fbb6f8 models/gibsplat2/gibs/brain.phy
