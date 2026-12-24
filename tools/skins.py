@@ -77,7 +77,7 @@ class Look:
     eye: str
     # The skin of the arms, and how far out along them the sleeves hide it.
     arms: tuple = None
-    # From how low the body under the skirt shows a missing texture.
+    # From how low the body under the skirt shows a missing texture, up to the top of the skirt.
     censor: float = None
     version: str = ""
     # A man of Half-Life, with few triangles and small textures.
@@ -95,14 +95,14 @@ class Look:
 
 LOOKS = {
     "teto": Look("1546962892/models/vocaloid/kasane_teto_v1.02/kasane_teto_v1_02_player", "1546962892/materials/models/vocaloid/kasane_teto_v1.02",
-                 (0, -3.2, 59.0), {"tear", "hachume", "negative", "highlight", "face shadow"}, "eye", censor=34.0, version="2"),
+                 (0, -3.2, 59.0), {"tear", "hachume", "negative", "highlight", "face shadow"}, "eye", censor=34.0, version="3"),
     "miku": Look("1529164892/models/vocaloid/hatsune_miku_v3/hatsune_miku_v3_player_no_transparent", "1529164892/materials/models/vocaloid/hatsune_miku_v3",
-                 (0, -2.4, 60.6), {"mt_shy", "mt_eyelight", "mt_eyeshadow"}, "mt_eye", ("mt_nail", 9.0, 16.0), 35.0, "2"),
+                 (0, -2.4, 60.6), {"mt_shy", "mt_eyelight", "mt_eyeshadow"}, "mt_eye", ("mt_nail", 9.0, 16.0), 35.0, "3"),
     "hecu": Look("107768377/models/player/hl1/hgrunt", "1399300695/materials/models/hgrunt", (0, -5.0, 64.0), set(), "", old=True),
     "gordon": Look("2048703725/models/halflife1/gordon_freeman_pm", "2048703725/materials/models/humangrunt/drfreeman", (0, -5.0, 66.0), {"player_inmouth1", "player_teeth1"}, "", old=True),
 }
-# What the body under a skirt hangs on, and its width.
-HIPS, HIP_WIDE, SQUARE = ("Pelvis", "L_Thigh", "R_Thigh", "Spine"), 6.5, 1.6
+# What the body under a skirt hangs on, and its width. Miku's bottom has bones of its own, outside the skeleton.
+HIPS, BUTT, HIP_WIDE, SQUARE = ("Pelvis", "L_Thigh", "R_Thigh", "Spine"), ("Butt_L", "Butt_R"), 6.5, 1.6
 
 
 def picture(path, clear=False):
@@ -235,13 +235,16 @@ def bare(meshes, skin, near, far):
 
 
 def censor(image, meshes, bones, low):
-    """Paints a missing texture over the hips under a skirt, in squares that are even on the body."""
-    hips = {i for i, (name, *_) in enumerate(bones) if name.startswith(BIP) and name.removeprefix(BIP).startswith(HIPS)}
+    """Paints a missing texture over the body under a skirt, in squares that are even on the body.
+    All of it up to the waist, since a body that falls bends its hips through the skirt."""
+    hips = {i for i, (name, *_) in enumerate(bones) if name.startswith(BIP) and name.removeprefix(BIP).startswith(HIPS) or name in BUTT}
+    skirt = {i for i, (name, *_) in enumerate(bones) if name.startswith("Skirt")}
+    top = max(mesh.spots[v, 2] for mesh in meshes for v, weights in enumerate(mesh.weights) if any(bone in skirt for bone, share in weights if share > 0.05))
     out = image.copy()
     for mesh in meshes:
         middle = mesh.spots[mesh.faces].mean(1)
         body = np.array([all(bone in hips for bone, share in weights if share > 0.05) for weights in mesh.weights])
-        for face in mesh.faces[body[mesh.faces].all(1) & (middle[:, 2] > low) & (middle[:, 2] < low + 5) & (abs(middle[:, 0]) < HIP_WIDE)]:
+        for face in mesh.faces[body[mesh.faces].all(1) & (middle[:, 2] > low) & (middle[:, 2] < top) & (abs(middle[:, 0]) < HIP_WIDE)]:
             a, b, c = mesh.marks[face] * len(image) - 0.5
             left, top = np.floor(np.min([a, b, c], 0)).astype(int) - 1
             right, bottom = np.ceil(np.max([a, b, c], 0)).astype(int) + 2
@@ -255,8 +258,7 @@ def censor(image, meshes, bones, low):
             edge = np.sqrt(((b - a) ** 2).sum() + ((c - a) ** 2).sum()) / abs(area)
             hit = (v > -edge) & (w > -edge) & (v + w < 1 + edge)
             spot = mesh.spots[face[0]] + v[..., None] * (mesh.spots[face[1]] - mesh.spots[face[0]]) + w[..., None] * (mesh.spots[face[2]] - mesh.spots[face[0]])
-            around = np.arctan2(low + 5 - spot[..., 2], spot[..., 1]) * 4
-            odd = (np.floor(spot[..., 0] / SQUARE) + np.floor(around / SQUARE)).astype(int) % 2
+            odd = np.floor(spot / SQUARE).astype(int).sum(-1) % 2
             out[y[hit], x[hit]] = np.where(odd[hit][:, None], (255, 0, 220), (0, 0, 0))
     return out
 
