@@ -50,6 +50,12 @@ function HyperProps::Meet(prop) {
 	NetProps.SetPropFloat(prop, "m_fadeMinDist", -1.0);
 	NetProps.SetPropFloat(prop, "m_fadeMaxDist", 0.0);
 	NetProps.SetPropFloat(prop, "m_flFadeScale", 0.0);
+	if (prop.GetClassname() == "prop_physics_respawnable") {
+		prop.ValidateScriptScope();
+		// The game only hides a broken one, and leaves it solid.
+		prop.GetScriptScope().Gone <- function() { EntFireByHandle(self, "Kill", "", 0.0, null, null); };
+		prop.ConnectOutput("OnBreak", "Gone");
+	}
 	if (prop.GetMoveType() != 6 || prop.GetCollisionGroup() != 0 || prop.GetModelName().find("models/hyperdm/") == 0 || !Junk(prop))
 		return false;
 	prop.ValidateScriptScope();
@@ -63,7 +69,7 @@ function HyperProps::Soften() {
 	local seen = {}, broken = [];
 	local prop = null;
 	while ((prop = Entities.FindByClassname(prop, "prop_physics*")) != null) {
-		// The game hides a broken one that is to come back, but leaves it solid where it first stood.
+		// Broken before it was met.
 		if (prop.GetClassname() == "prop_physics_respawnable" && (NetProps.GetPropInt(prop, "m_fEffects") & NO_DRAW)) {
 			broken.append(prop);
 			continue;
