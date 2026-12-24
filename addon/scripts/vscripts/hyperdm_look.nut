@@ -10,6 +10,9 @@
 	// Darker edges for everyone. The pack has its own version of this, which also sharpens.
 	Shader = "hyperdm/screen2/picture",
 
+	// The published maps hold light shafts that looked bad. Taking them out here saves everyone a new download.
+	Shaft = "models/hyperdm/sunshaft.mdl",
+
 	Base = null,
 	Post = null,
 	Tonemap = null
@@ -41,9 +44,17 @@ function HyperLook::Treat() {
 	EntFireByHandle(Post, "SwitchOverlay", "2", 0.2, null, null);
 }
 
+function HyperLook::Clear() {
+	local shaft = null;
+	while ((shaft = Entities.FindByModel(shaft, Shaft)) != null)
+		shaft.Kill();
+}
+
 function HyperLook::Tick(now) {
-	if (Post == null || !Post.IsValid())
+	if (Post == null || !Post.IsValid()) {
 		Treat();
+		Clear();
+	}
 	if (Base == null || !Base.IsValid() || Tonemap == null || !Tonemap.IsValid())
 		Apply();
 }

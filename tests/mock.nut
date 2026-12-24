@@ -266,6 +266,12 @@ class EntitiesClass {
 				return ::T.ents[i];
 		return null;
 	}
+	function FindByModel(prev, model) {
+		for (local i = Next(prev); i < ::T.ents.len(); i++)
+			if (::T.ents[i].valid && ::T.ents[i].GetModelName() == model)
+				return ::T.ents[i];
+		return null;
+	}
 	function FindInSphere(prev, origin, radius) {
 		for (local i = Next(prev); i < ::T.ents.len(); i++)
 			if (::T.ents[i].valid && (::T.ents[i].GetOrigin() - origin).Length() <= radius)

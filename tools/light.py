@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import pack, puddles, relief, shafts
+from tools import cones, pack, puddles, relief
 from tools.vrad import bsp as b
 from tools.vrad import cubemap, game, heaven, lights, scene
 
@@ -73,7 +73,6 @@ class Look:
     disk: float = 0.02
     glow: dict = field(default_factory=dict)
     puddles: int = 0
-    shafts: int = 12
     cones: int = 24
 
 
@@ -86,7 +85,7 @@ LOOKS = {
         lamps={"prison_flourescentlight001b": Lamp(MINT, 130, skin=1, every=3), "prison_flourescentlight001a": Lamp(MINT, 130, skin=1, every=3),
                "prison_cagedlight001a": Lamp(EMBER, 90, every=2)}),
     "overwatch": Look(
-        shafts=0, puddles=18, aim=(-36, 50), sun=(150, 210, 255), level=560, air=3.0, fog=(600, 7000, 0.75), haze=(18, 50, 62), **NIGHT,
+        puddles=18, aim=(-36, 50), sun=(150, 210, 255), level=560, air=3.0, fog=(600, 7000, 0.75), haze=(18, 50, 62), **NIGHT,
         warm=(SODIUM, 1.6), mint=(MINT, 1.8), lamps={"lamppost03a_off": Lamp(SODIUM, 3600, down=20, arm=(0, 95, 435), glow=0.9)}),
     "powerhouse": Look(
         puddles=15, aim=(-20, 225), sun=(255, 160, 80), level=1500, air=0.55, top=(0.05, 0.16, 0.24), low=(0.9, 0.42, 0.16), clouds=(0.10, 0.10, 0.13),
@@ -95,7 +94,7 @@ LOOKS = {
         puddles=9, aim=(-32, 140), sun=(120, 210, 255), level=300, air=1.8, fog=(300, 4500, 0.7), haze=(14, 44, 54), **NIGHT,
         warm=(SODIUM, 1.5), cool=(TEAL, 1.4), mint=(MINT, 1.3)),
     "runoff": Look(
-        shafts=0, aim=(-31, 207), sun=(255, 160, 80), level=1300, air=1.7, top=(0.035, 0.15, 0.24), low=(0.75, 0.42, 0.24), clouds=(0.10, 0.13, 0.17),
+        aim=(-31, 207), sun=(255, 160, 80), level=1300, air=1.7, top=(0.035, 0.15, 0.24), low=(0.75, 0.42, 0.24), clouds=(0.10, 0.13, 0.17),
         fog=(700, 11000, 0.7), haze=(120, 92, 72), warm=(SODIUM, 1.6), mint=(MINT, 1.6), red=(RED, 1.5), floor=(0.012, 0.018, 0.022)),
     "steamlab": Look(
         puddles=15, aim=(-24, 199), sun=(255, 150, 60), level=1700, air=0.8, top=(0.05, 0.16, 0.24), low=(0.8, 0.42, 0.18), clouds=(0.10, 0.10, 0.13),
@@ -258,7 +257,7 @@ def make(name, fast=False):
     calm(entities)
     sky_name = f"hyper_{name}_"
     entities[0] |= {"skyname": sky_name}
-    entities += shafts.cones(entities, look.cones)
+    entities += cones.add(entities, look.cones)
     layers = lights.read(entities)
     towards = lights.aim({"pitch": look.aim[0], "angles": f"0 {look.aim[1]} 0"})
     paint = dict(top=look.top, low=look.low, lamp=-towards, glow=(np.array(look.sun) / 255) ** 2.2, disk=look.disk, cover=look.cover, clouds=look.clouds, stars=look.stars)
@@ -269,8 +268,6 @@ def make(name, fast=False):
     sky = lights.sky(lambda d: np.minimum(heaven.paint(d, **paint | {"stars": 0}), 1.0) * look.air)
     quality = dict(samples=100, shadows=8, bounces=2) if fast else dict(samples=576, shadows=32, bounces=4)
     tool, out = program(), {}
-    entities += shafts.beams(bsp, world, towards, look.sun, look.shafts)
-    say(f"{sum(e.get('model', '').endswith('sunshaft.mdl') for e in entities)} shafts of light")
     world.pack(WORK / f"{name}.scene", layers[0], sky, **quality)
     for style, own in layers.items():
         source = WORK / f"{name}.scene"
@@ -327,7 +324,6 @@ def main():
         make(name, args.fast)
     puddles.textures(MADE)
     relief.grains(MADE)
-    shafts.build(MADE)
     pack.relief()
 
 

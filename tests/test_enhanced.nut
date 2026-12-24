@@ -726,6 +726,15 @@ Run({
 		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
 	},
 
+	look_clears_shafts = function() {
+		::HyperLook.Post = null;
+		local first = SpawnEntityFromTable("prop_dynamic", { model = ::HyperLook.Shaft }), second = SpawnEntityFromTable("prop_dynamic", { model = ::HyperLook.Shaft });
+		local other = SpawnEntityFromTable("prop_dynamic", { model = "models/props_c17/chair02a.mdl" });
+		Tick();
+		Check("shafts gone", !first.IsValid() && !second.IsValid());
+		Check("other props stay", other.IsValid());
+	},
+
 	look_applies_grade_and_bloom = function() {
 		Tick();
 		local cc = ::HyperLook.Base;
