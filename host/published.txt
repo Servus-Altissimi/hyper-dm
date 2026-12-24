@@ -211,6 +211,16 @@ c2e0739357dfe850 materials/hyperdm/dials2_faces.vtf
 662ed480cb1856bd materials/hyperdm/dials2_sheet.vmt
 5d8818f31be9c49b materials/hyperdm/dials2_sheet.vtf
 3775be44a1da3701 materials/hyperdm/dials2_solid.vmt
+a0540b0a3dbaf2a4 materials/hyperdm/dials3_facesolid.vmt
+3e802194a0162769 materials/hyperdm/dials3_faces.vmt
+c2e0739357dfe850 materials/hyperdm/dials3_faces.vtf
+0a547e30b6e0a308 materials/hyperdm/dials3_grain.vmt
+209eb021c0c1e663 materials/hyperdm/dials3_grain.vtf
+5f50e13e8609cb97 materials/hyperdm/dials3_hurtsolid.vmt
+aeca20dce2ee69cd materials/hyperdm/dials3_hurt.vmt
+37619f856618a99d materials/hyperdm/dials3_sheet.vmt
+e638d314577d58be materials/hyperdm/dials3_sheet.vtf
+e46e9e5f00379af7 materials/hyperdm/dials3_solid.vmt
 52ca2c954e729572 materials/hyperdm/dials_grain.vmt
 209eb021c0c1e663 materials/hyperdm/dials_grain.vtf
 64c5880c964266ba materials/hyperdm/dials_hurtsolid.vmt
@@ -988,6 +998,10 @@ a4da54e33417e6db models/hyperdm/corpse_teto.vvd
 f5eeb4e6f02c2426 models/hyperdm/dials2.mdl
 2b5778385c6aaf64 models/hyperdm/dials2.phy
 03ef91d77ce4ac08 models/hyperdm/dials2.vvd
+9de1f8eaa284cd6e models/hyperdm/dials3.dx90.vtx
+2613da9b04e1069b models/hyperdm/dials3.mdl
+2b5778385c6aaf64 models/hyperdm/dials3.phy
+5cbf34a501c9a90b models/hyperdm/dials3.vvd
 06b735d62ed8d310 models/hyperdm/dials.dx90.vtx
 59d45843f68f1f7b models/hyperdm/dials.mdl
 2b5778385c6aaf64 models/hyperdm/dials.phy
