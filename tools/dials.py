@@ -1,4 +1,4 @@
-"""Health, armour, ammunition and the kill feed as a model in a player's second gun slot, for a HUD that needs nothing installed.
+"""Health, armour, ammunition and the faces beside the kill feed as a model in a player's second gun slot, for a HUD that needs nothing installed.
 
     python3 -m tools.dials         write it into run/pack
 
@@ -12,8 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from tools import hud, logo, model, vtf
 
-NAME = "models/hyperdm/dials2"
-HOME = "materials/hyperdm/dials2_"
+NAME = "models/hyperdm/dials3"
+HOME = "materials/hyperdm/dials3_"
 # Closer than any gun reaches, or the gun would cover it.
 DEPTH = 1.25
 # The game's 480 lines at that depth.
@@ -28,7 +28,7 @@ NARROW, REACH = 300, 554
 SEQUENCE, ANIMATION, POSE = 212, 100, 20
 DELTA, RAW_SPOT, BY_POSE = 0x4, 0x1, 0x4000
 
-SHEET = (1024, 512)
+SHEET = (1024, 256)
 DIGIT, ICON = (48, 96), 64
 TOP = 434
 # Counter: which side it hangs on, how far from that side, and its digits as (x from there, width, down). The icon comes with the first digit.
@@ -41,14 +41,13 @@ COUNTERS = {
 # In the order of the server's steps, above the health.
 TEAMS, TEAM_TOP = ["combine", "rebels"], 408
 DOT, DOT_SIZE = (480, 0, 32, 32), 8
-# The feed: rows of a face, what killed, and a face. FACES and KILLS are in the order of the script's.
-ROWS, ROW_TOP, ROW_TALL, FACE, WEAPON = 3, 14, 28, 24, (48, 24)
+# Beside the rows of the game's kill feed, whose names end 15 from the edge: the victim's face after them, and the killer's before them, which slides left by the
+# width of the row. FACES and SLIDE are also in the script.
+ROWS, ROW_TOP, ROW_TALL, FACE, EDGE, GAP, SLIDE = 3, 16.3, 18.67, 13, 15.1, 1.4, 420
 FACES = [f"combine_{kind}" for kind in ("soldier", "soldier_prisonguard", "super_soldier")] + ["police"] + [f"male_0{i}" for i in range(1, 10)] + [
     f"female_0{i}" for i in (1, 2, 3, 4, 6, 7)] + ["miku", "hecu", "teto", "gordon"]
 BEHIND = "#303030"
-# By their letter in the game's font, by their name in art/kills (from the game's materials/sprites/640hud1), or by their letter in the pack's font.
-KILLS = [("hl2mp", char) for char in ".21/034-9876!*"] + [("game", "tau"), ("game", "gluon"), ("ours", "C"), ("game", "skull")]
-CELL, PORTRAIT, FACE_SHEET = (128, 64), 128, (1024, 512)
+PORTRAIT, FACE_SHEET = 128, (1024, 512)
 GRAIN = 5.0
 # Half of a 16:9 screen, where the digits look at the screen behind them, and how much of it one sheet covers.
 USUAL, LOOK = 426.7, 1 / 32
@@ -57,10 +56,10 @@ USUAL, LOOK = 426.7, 1 / 32
 # So steep that the light of the room, which this shader insists on, makes no difference.
 TURNS, GAIN = (0.1, 0.28, 0.28), 30
 # The first counter, the health, turns red.
-HURT = {"dials2_solid": "dials2_hurtsolid", "dials2_sheet": "dials2_hurt"}
+HURT = {"dials3_solid": "dials3_hurtsolid", "dials3_sheet": "dials3_hurt"}
 FLAT = '''"%s"
 {
-	"$basetexture" "hyperdm/dials2_sheet"
+	"$basetexture" "hyperdm/dials3_sheet"
 	"$model" "1"
 	"%s" "1"
 	"$nocull" "1"
@@ -75,7 +74,7 @@ NEGATIVE = f'''	"$detail" "%s"
 '''
 NOISE = '''"Modulate"
 {
-	"$basetexture" "hyperdm/dials2_grain"
+	"$basetexture" "hyperdm/dials3_grain"
 	"$model" "1"
 	"$mod2x" "1"
 	"$nocull" "1"
@@ -112,32 +111,7 @@ def sheet():
     dot = np.array(dot)
     dot[..., :3] = light
     page.paste(Image.fromarray(dot), DOT[:2])
-    for i, kill in enumerate(KILLS):
-        icon = np.array(glyph(*kill))
-        icon[..., :3] = light
-        tall, wide = icon.shape[:2]
-        page.paste(Image.fromarray(icon), (i % 8 * CELL[0] + (CELL[0] - wide) // 2, 256 + i // 8 * CELL[1] + (CELL[1] - tall) // 2))
     return np.asarray(page)
-
-
-def glyph(source, char):
-    """What killed, as large as its cell allows."""
-    if source == "game":
-        big = Image.open(hud.ROOT / f"art/kills/{char}.png")
-        big = big.crop(big.point(lambda light: 255 * (light > 60)).getbbox())
-        size = min((CELL[0] - 8) / big.width, (CELL[1] - 8) / big.height)
-        big = big.resize((round(big.width * size), round(big.height * size)), Image.BICUBIC)
-        out = Image.new("RGBA", big.size, "white")
-        out.putalpha(big)
-        return out
-    path = hud.STOCK.parent / "resource/hl2mp.ttf" if source == "hl2mp" else hud.ROOT / "run/pack/resource/hyperdm_icons.ttf"
-    big = Image.new("L", (1200, 1200))
-    ImageDraw.Draw(big).text((300, 300), char, font=ImageFont.truetype(path, 400), fill=255)
-    big = big.crop(big.getbbox())
-    big.thumbnail((CELL[0] - 8, CELL[1] - 8), Image.LANCZOS)
-    out = Image.new("RGBA", big.size, "white")
-    out.putalpha(big)
-    return out
 
 
 def faces():
@@ -176,11 +150,11 @@ def mesh(material, parts):
 def shapes():
     """The meshes, the parent of every bone after the first, and the dials in order as {name: [(bone, way)]}. A dial at step 0 shows nothing."""
     parents, dials = [0, 0], {"sides": [(1, (0, REACH * LINE, 0)), (2, (0, -REACH * LINE, 0))]}
-    parts = {name: [] for name in (*COUNTERS, "feed", "faces")}
+    parts = {name: [] for name in (*COUNTERS, "faces")}
     apart = USUAL - NARROW
 
-    def dial(name, side, turn=TURN):
-        parents.append({-1: 1, 1: 2, 0: 0}[side])
+    def dial(name, side, turn=TURN, parent=None):
+        parents.append(parent or {-1: 1, 1: 2, 0: 0}[side])
         dials[name] = [(len(parents), (0, 0, -turn))]
         return len(parents)
 
@@ -207,23 +181,21 @@ def shapes():
         if i < len(TEAMS):
             add("alt", bone, i + 1, quad(left, TEAM_TOP, 20, 20, 0.01, ((len(COUNTERS) + i) * ICON, DIGIT[1], ICON, ICON)), (left - apart, TEAM_TOP - 8))
     for row in range(ROWS):
-        top, right = ROW_TOP + row * ROW_TALL, NARROW - 16
-        for name, x in (("killer", right - 2 * FACE - WEAPON[0] - 8), ("weapon", right - FACE - WEAPON[0] - 4), ("victim", right - FACE)):
+        top, right = ROW_TOP + row * ROW_TALL, NARROW - EDGE
+        parents.append(2)
+        slide = len(parents)
+        dials[f"slide_{row}"] = [(slide, (0, SLIDE * LINE, 0))]
+        for name, x, parent in (("killer", right - GAP - FACE, slide), ("victim", right + GAP, None)):
             # Finer steps of the same length, for more pictures.
-            bone = dial(f"{name}_{row}", 1, TURN * FINE)
-            if name == "weapon":
-                for n in range(len(KILLS)):
-                    cut = n % 8 * CELL[0], 256 + n // 8 * CELL[1], *CELL
-                    add("feed", bone, n + 1, quad(x, top, *WEAPON, 0.01, cut), (x + apart + WEAPON[0] / 2, top + FACE + 2))
-            else:
-                for n in range(len(FACES)):
-                    cut = n % 8 * PORTRAIT, n // 8 * PORTRAIT, PORTRAIT, PORTRAIT
-                    add("faces", bone, n + 1, quad(x, top, FACE, FACE, 0.01, cut, FACE_SHEET))
+            bone = dial(f"{name}_{row}", 1, TURN * FINE, parent)
+            for n in range(len(FACES)):
+                cut = n % 8 * PORTRAIT, n // 8 * PORTRAIT, PORTRAIT, PORTRAIT
+                add("faces", bone, n + 1, quad(x, top, FACE, FACE, 0.01, cut, FACE_SHEET))
     wide = 2 * (NARROW + REACH) + 40
     grain = quad(-wide / 2, 0, wide, 480, 0.05, (0, 0, SHEET[0] * wide / 114, SHEET[1] * 480 / 114))
     numbers = [name for name in parts if name != "faces"]
-    meshes = [mesh(f"dials2_{kind}", parts[name]) for kind in ("solid", "sheet") for name in numbers]
-    meshes += [mesh(f"dials2_{kind}", parts["faces"]) for kind in ("facesolid", "faces")] + [mesh("dials2_grain", [(grain, 0)])]
+    meshes = [mesh(f"dials3_{kind}", parts[name]) for kind in ("solid", "sheet") for name in numbers]
+    meshes += [mesh(f"dials3_{kind}", parts["faces"]) for kind in ("facesolid", "faces")] + [mesh("dials3_grain", [(grain, 0)])]
     return meshes, parents, dials
 
 
@@ -276,7 +248,7 @@ def animate(mdl, dials):
 def build(pack):
     meshes, parents, dials = shapes()
     bones = [model.Bone("root", -1, np.zeros(3))] + [model.Bone(f"dial_{i}", parent, np.zeros(3)) for i, parent in enumerate(parents)]
-    rows = [[m.material for m in meshes], [HURT.get(m.material, m.material) if i % (len(COUNTERS) + 1) == 0 else m.material for i, m in enumerate(meshes)]]
+    rows = [[m.material for m in meshes], [HURT.get(m.material, m.material) if i % len(COUNTERS) == 0 else m.material for i, m in enumerate(meshes)]]
     path = pack / NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     model.write(path.parent, path.name, meshes, model.Box(np.full(3, 2.0), np.array([DEPTH, 0, 0])), bones=bones, skins=rows)
@@ -292,7 +264,7 @@ def build(pack):
     # The solid ones come first and hold their place against a gun drawn later, the others smooth the edges.
     looks = {"solid": FLAT % ("VertexLitGeneric", "$alphatest", negative), "sheet": FLAT % ("VertexLitGeneric", "$translucent", negative),
              "hurtsolid": FLAT % ("UnlitGeneric", "$alphatest", red), "hurt": FLAT % ("UnlitGeneric", "$translucent", red), "grain": NOISE,
-             **{name: FLAT.replace("dials2_sheet", "dials2_faces") % ("UnlitGeneric", kind, "") for name, kind in (("facesolid", "$alphatest"), ("faces", "$translucent"))}}
+             **{name: FLAT.replace("dials3_sheet", "dials3_faces") % ("UnlitGeneric", kind, "") for name, kind in (("facesolid", "$alphatest"), ("faces", "$translucent"))}}
     for name, text in looks.items():
         (pack / f"{HOME}{name}.vmt").write_text(text)
 
