@@ -1,5 +1,6 @@
 const JUNK_GROUP = 11;
 const NO_DRAW = 32;
+const ALWAYS_SENT = 131072;
 
 // Bots throw what lies around, and small things never stand in a player's way.
 ::HyperProps <- {
@@ -126,6 +127,8 @@ function HyperProps::Report(p) {
 }
 
 function HyperProps::Meet(prop) {
+	// The engine sends what has this skybox flag to everyone, whether or not it thinks they can see it.
+	prop.AddEFlags(ALWAYS_SENT);
 	// Props fade out with distance, some of them right in front of a player.
 	NetProps.SetPropFloat(prop, "m_fadeMinDist", -1.0);
 	NetProps.SetPropFloat(prop, "m_fadeMaxDist", 0.0);
