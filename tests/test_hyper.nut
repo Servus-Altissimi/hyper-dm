@@ -108,7 +108,7 @@ function Sounds(p, sound) {
 function Carry(p, kind) {
 	::HyperPrize.Kind = kind;
 	::HyperPrize.Take(p);
-	local cls = ::HyperPrize.Kinds[kind].weapon;
+	local cls = ::HyperPrize.Weapon;
 	Give(p, cls);
 	Hold(p, cls);
 	local gun = p.props.m_hActiveWeapon;
@@ -596,7 +596,7 @@ Run({
 		a.SetAbsOrigin(Vector(20, 0, 0));
 		Tick();
 		Check("taken", P.Holder == a && P.Item == null && Count("prop_dynamic_override") == 0);
-		Give(a, P.Kinds.tau.weapon);
+		Give(a, P.Weapon);
 		Tick();
 		Check("eyes glow", P.Eyes.len() == 2);
 		Check("armed", P.Is(P.Gun));
@@ -1016,13 +1016,14 @@ Run({
 	prize_does_not_drop = function() {
 		local P = ::HyperPrize;
 		local p = MakePlayer(1, 0, 0, 2);
-		local gun = Give(p, P.Kinds.tau.weapon);
+		local gun = Give(p, P.Weapon);
 		P.Take(p);
+		P.Handed = true;
 		Tick();
 		Check("held", P.Is(gun));
-		local before = Count(P.Kinds.tau.weapon);
+		local before = Count(P.Weapon);
 		Fire("player_death", { userid = 1 });
-		Check("not dropped", Count(P.Kinds.tau.weapon) == before);
+		Check("not dropped", Count(P.Weapon) == before);
 	},
 
 	prize_survives_a_leaver = function() {

@@ -9,6 +9,7 @@ local D = getconsttable().HyperDmg;
 	::HyperSkins.Worn.clear();
 	::HyperDials.State.clear();
 	::HyperDials.Shape.clear();
+	::HyperDials.Feed.clear();
 	::HyperDials.NextAt = 0.0;
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
@@ -942,10 +943,10 @@ Run({
 		local s = ::HyperDials.State[p.entindex()];
 		Check("in the second slot", p.props.m_hViewModel1 == s.view);
 		Check("the game's own counters hidden", (p.props["m_Local.m_iHideHUD"] & 8) != 0);
-		Check("health", Read(s, ::HyperDials.Health + 1, 3) == p.GetHealth().tostring());
-		Check("clip", Read(s, ::HyperDials.Ammo + 1, 3) == "45");
+		Check("health", Read(s, ::HyperDials.Health, 3) == p.GetHealth().tostring());
+		Check("clip", Read(s, ::HyperDials.Ammo, 3) == "45");
 		Check("reserve", Read(s, ::HyperDials.Spare, 3) == "225");
-		Check("no armour, no plate", s.dials[::HyperDials.Suit] == 0);
+		Check("no armour", s.dials[::HyperDials.Suit] == 0);
 	},
 
 	dials_leave_the_scope_to_the_game = function() {
@@ -964,7 +965,7 @@ Run({
 		Spawn(p);
 		Tick();
 		local s = ::HyperDials.State[p.entindex()];
-		Check("wide by default", s.dials[0] == "16:9" && s.dials[1] == "16:9");
+		Check("wide by default", s.dials[0] == "16:9");
 		::HyperChat.Command(p, "!hud 4:3");
 		::HyperDials.NextAt = 0.0;
 		Tick();
@@ -998,12 +999,36 @@ Run({
 
 	dials_cap_and_blank = function() {
 		local s = { view = Ent("predicted_viewmodel"), dials = {} };
-		::HyperDials.Counter(s, 2, 3, 1234);
-		Check("capped", Read(s, 3, 3) == "999");
-		::HyperDials.Counter(s, 2, 3, 0);
-		Check("zero is a number", s.dials[2] == 1 && Read(s, 3, 3) == "0");
-		::HyperDials.Counter(s, 2, 3, -1);
-		Check("blank", s.dials[2] == 0 && Read(s, 3, 3) == "");
+		::HyperDials.Digits(s, 2, 3, 1234);
+		Check("capped", Read(s, 2, 3) == "999");
+		::HyperDials.Digits(s, 2, 3, 0);
+		Check("zero is a number", Read(s, 2, 3) == "0");
+		::HyperDials.Digits(s, 2, 3, -1);
+		Check("blank", Read(s, 2, 3) == "");
+	},
+
+	feed_shows_faces = function() {
+		local a = MakePlayer(1, 0, 0, 2), b = MakePlayer(2, 0, 0, 3);
+		a.model = "models/police.mdl";
+		b.model = "models/humans/group03/male_04.mdl";
+		local d = ::HyperDials, first = d.Rows;
+		::HyperPrize.Kind = "tau";
+		::HyperPrize.Holder = a;
+		d.OnGameEvent_player_death({ userid = 2, attacker = 1, weapon = "cubemap" });
+		d.NextAt = 0.0;
+		Tick();
+		local s = d.State[a.entindex()];
+		Check("killer, gun, victim", s.dials[first] == d.Faces.find("police") + 1 && s.dials[first + 1] == d.Kills.find("tau") + 1 && s.dials[first + 2] == d.Faces.find("male_04") + 1);
+		Check("the game's own hidden", (a.props["m_Local.m_iHideHUD"] & 64) != 0);
+		d.OnGameEvent_player_death({ userid = 1, attacker = 0, weapon = "world" });
+		d.NextAt = 0.0;
+		Tick();
+		Check("newest first, no killer", s.dials[first] == 0 && s.dials[first + 1] == d.Kills.find("skull") + 1 && s.dials[first + 3] == d.Faces.find("police") + 1);
+		foreach (i in [ 1, 2, 3 ])
+			d.OnGameEvent_player_death({ userid = 1, attacker = 2, weapon = "smg1" });
+		Check("three rows", d.Feed.len() == d.FeedRows);
+		Tick(d.FeedLife + 0.1);
+		Check("gone", d.Feed.len() == 0 && s.dials[first + 2] == 0);
 	},
 
 	dials_skip_bots_and_leavers = function() {
@@ -1078,6 +1103,16 @@ Run({
 		::HyperRain.Tick(1.0);
 		::GetMapName <- map;
 		Check("one on every square, once", showers() == before + ::HyperShowers.overwatch.len());
+	},
+
+	sign_on_known_maps = function() {
+		local map = ::GetMapName, signs = @() ::T.ents.filter(@(i, e) e.valid && e.cls == "prop_dynamic" && ("targetname" in e.kv) && e.kv.targetname == "hyperdm_sign").len();
+		::HyperSign.Start();
+		Check("none on an unknown map", signs() == 0);
+		::GetMapName <- function() { return "hyper_overwatch3"; };
+		::HyperSign.Start();
+		::GetMapName <- map;
+		Check("one on overwatch", signs() == 1);
 	},
 
 	shafts_skip_other_maps = function() {
