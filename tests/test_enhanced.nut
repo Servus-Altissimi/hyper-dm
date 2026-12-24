@@ -9,6 +9,7 @@ local D = getconsttable().HyperDmg;
 	::HyperSkins.Worn.clear();
 	::HyperDials.State.clear();
 	::HyperDials.Shape.clear();
+	::HyperDials.Feed.clear();
 	::HyperDM.Blamed.clear();
 	::HyperDM.BlamedAt = -1.0;
 	::HyperDials.NextAt = 0.0;
@@ -1015,6 +1016,33 @@ Run({
 		Check("reused", ::HyperDM.Blame(p, "combine_ball") == blame);
 		blame.valid = false;
 		Check("made again", ::HyperDM.Blame(p, "combine_ball").valid);
+	},
+
+	feed_has_faces = function() {
+		local a = MakePlayer(1, 0, 0, 2), b = MakePlayer(2, 0, 0, 3);
+		a.model = "models/police.mdl";
+		b.model = "models/humans/group03/male_04.mdl";
+		local d = ::HyperDials, first = d.Rows, next = function() { d.NextAt = 0.0; Tick(); };
+		d.OnGameEvent_player_death({ userid = 1, attacker = 0, weapon = "world" });
+		d.OnGameEvent_player_death({ userid = 2, attacker = 1, weapon = "ar2" });
+		next();
+		local s = d.State[a.entindex()];
+		Check("oldest first, no killer", s.dials[first + 1] == 0 && s.dials[first + 2] == d.Faces.find("police") + 1);
+		Check("killer and victim", s.dials[first + 4] == d.Faces.find("police") + 1 && s.dials[first + 5] == d.Faces.find("male_04") + 1);
+		Check("moved aside", s.dials[first + 3] > d.Icons.ar2 * d.IconSize / 1000.0 / d.Slide && s.dials[first + 3] < 1.0);
+		foreach (i in [ 1, 2, 3, 4 ])
+			d.OnGameEvent_player_death({ userid = 1, attacker = 2, weapon = "smg1" });
+		Check("as many as the game", d.Feed.len() == d.FeedMost);
+		Tick(d.FeedLife + 0.1);
+		next();
+		Check("gone", d.Feed.len() == 0 && s.dials[first + 2] == 0);
+	},
+
+	name_width_counts_letters = function() {
+		local d = ::HyperDials;
+		Check("wider name", d.Width("MM") > d.Width("ii"));
+		Check("one letter of two bytes", fabs(d.Width("\xC3\xA9") - d.OtherLetter * d.NameSize / 1000.0) < 0.01);
+		Check("empty", d.Width("") == 0);
 	},
 
 	dials_skip_bots_and_leavers = function() {
