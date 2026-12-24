@@ -1,5 +1,6 @@
 const SECOND_SLOT = 1;
-const HIDE_COUNTERS = 8;
+// The counters and the crosshair.
+const HIDE_COUNTERS = 264;
 const UNDRAWN = 32;
 
 // Health, armour and ammunition for everyone, drawn by a model in the second gun slot. See tools/dials.py.
@@ -12,16 +13,23 @@ const UNDRAWN = 32;
 	HurtAt = 25,
 	// The game draws no guns, and so none of this, in a view narrower than this.
 	Zoomed = 50,
+	// Half the width of each shape of screen, 480 lines tall; Narrow and Reach as in tools/dials.py.
+	Shapes = { ["5:4"] = 300.0, ["4:3"] = 320.0, ["16:10"] = 384.0, ["16:9"] = 426.7, ["21:9"] = 573.3, ["32:9"] = 853.3 },
+	Usual = "16:9",
+	Narrow = 300.0,
+	Reach = 554.0,
 	// First dial of each counter; its plate, and then its digits.
 	Health = 2,
 	Suit = 6,
 	Ammo = 10,
 	Spare = 14,
 	Alt = 17,
+	Dot = 20,
 	// Of a step, in the pose parameter.
 	Step = 25.0 / 255.0,
 
 	NextAt = 0.0,
+	Shape = {},
 	State = {}
 }
 
@@ -59,10 +67,20 @@ function HyperDials::Take(s) {
 }
 
 function HyperDials::Turn(s, dial, step) {
-	if (dial in s.dials && s.dials[dial] == step)
+	Set(s, dial, step, step * Step);
+}
+
+function HyperDials::Set(s, dial, mark, value) {
+	if (dial in s.dials && s.dials[dial] == mark)
 		return;
-	s.dials[dial] <- step;
-	NetProps.SetPropFloatArray(s.view, "m_flPoseParameter", step * Step, dial);
+	s.dials[dial] <- mark;
+	NetProps.SetPropFloatArray(s.view, "m_flPoseParameter", value, dial);
+}
+
+// Both sides sit at the edges of the player's own screen.
+function HyperDials::Spread(s, shape) {
+	foreach (side in [ 0, 1 ])
+		Set(s, side, shape, (Shapes[shape] - Narrow) / Reach);
 }
 
 // Digits from the left; a number below 0 shows nothing.
@@ -136,6 +154,8 @@ function HyperDials::Show(p) {
 	Counter(s, Health, 3, health);
 	Counter(s, Suit, 3, suit > 0 ? suit : -1);
 	Guns(s, p, alive ? NetProps.GetPropEntity(p, "m_hActiveWeapon") : null);
+	Turn(s, Dot, alive ? 1 : 0);
+	Spread(s, p.entindex() in Shape ? Shape[p.entindex()] : Usual);
 	local skin = health <= HurtAt ? 1 : 0;
 	if (skin != s.skin) {
 		s.skin = skin;
@@ -151,6 +171,8 @@ function HyperDials::Tick(now) {
 		if (!s.p.IsValid()) {
 			Take(s);
 			delete State[id];
+			if (id in Shape)
+				delete Shape[id];
 		}
 	foreach (p in ::HyperDM.Players())
 		if (!IsPlayerABot(p) && p.GetTeam() != HyperTeam.SPECTATOR)

@@ -21,6 +21,8 @@ LINE = 11.25 / 480 * DEPTH / 10
 # How far a bone sinks from 0 to 1; a half float holds it exactly. A step is a tenth of 250/255, and longer than the screen is tall.
 TURN = 16.0
 STEP = TURN * 25 / 255
+# Half the narrowest screen, 5:4, and how far a side moves out from there, to 32:9. Also in hyperdm_dials.nut.
+NARROW, REACH = 300, 554
 SEQUENCE, ANIMATION, POSE = 212, 100, 20
 DELTA, RAW_SPOT, BY_POSE = 0x4, 0x1, 0x4000
 
@@ -36,6 +38,7 @@ PLATES = {
 }
 # Where each width of plate is on the sheet.
 PANELS = {96: (0, 160), 124: (192, 160), 62: (256, 96)}
+DOT, DOT_SIZE = (480, 0, 32, 32), 14
 GRAIN = 5.0
 # Which mesh turns red.
 HEALTH = 2
@@ -93,6 +96,8 @@ def sheet():
         icon = np.array(logo.draw(ET.parse(hud.ART / f"icon_{name}.svg").getroot(), ICON, ICON))
         icon[..., :3] = amber
         page.paste(Image.fromarray(icon), (i * ICON, DIGIT[1]))
+    dot = logo.draw(ET.parse(hud.ART / "dot.svg").getroot(), *DOT[2:])
+    page.paste(dot, DOT[:2])
     for wide, (x, y) in PANELS.items():
         panel = Image.new("RGBA", (wide * 2, TALL * 2), (*dark, 0))
         ImageDraw.Draw(panel).rounded_rectangle((1, 1, wide * 2 - 2, TALL * 2 - 2), 10, fill=(*dark, 170))
@@ -119,7 +124,7 @@ def mesh(material, parts):
 
 def shapes():
     """The meshes, and the name of every dial in order. A dial at step 0 shows nothing, a plate shows at 1 and a digit at one more than itself."""
-    dials, sides = ["left", "right"], {-1: 1, 1: 2}
+    dials, sides = ["left", "right"], {-1: 1, 1: 2, 0: 0}
     parents = [0, 0]
     plates, numbers = [], {name: [] for name in PLATES}
 
@@ -133,8 +138,7 @@ def shapes():
         return shape
 
     for i, (name, (side, away, wide, digits)) in enumerate(PLATES.items()):
-        # As on a 16:9 screen; the two sides move for others.
-        x = side * 480 * 8 / 9 - side * away
+        x = side * (NARROW - away)
         bone = dial(f"{name}_plate", side)
         plates.append((raised(quad(x, TOP, wide, TALL, 0, (*PANELS[wide], wide * 2, TALL * 2)), 1), bone))
         numbers[name].append((raised(quad(x + 8, TOP + 6, 20, 20, 0.01, (i * ICON, DIGIT[1], ICON, ICON)), 1), bone))
@@ -142,7 +146,10 @@ def shapes():
             bone = dial(f"{name}_{k}", side)
             for n in range(10):
                 numbers[name].append((raised(quad(x + right, TOP + down, broad, broad * 2 - 2, 0.01, (n * DIGIT[0], 0, *DIGIT)), n + 1), bone))
-    grain = quad(-560, 0, 1120, 480, 0.05, (0, 0, SHEET[0] * 1120 / 114, SHEET[1] * 480 / 114))
+    middle = -DOT_SIZE / 2
+    numbers["alt"].append((raised(quad(middle, 240 + middle, DOT_SIZE, DOT_SIZE, 0.01, DOT), 1), dial("dot", 0)))
+    wide = 2 * (NARROW + REACH) + 40
+    grain = quad(-wide / 2, 0, wide, 480, 0.05, (0, 0, SHEET[0] * wide / 114, SHEET[1] * 480 / 114))
     meshes = [mesh("dials_hold", plates), mesh("dials_sheet", plates)] + [mesh("dials_sheet", numbers[name]) for name in PLATES] + [mesh("dials_grain", [(grain, 0)])]
     return meshes, dials, parents
 
@@ -164,7 +171,7 @@ def animate(mdl, dials):
     # Bone 255 ends the list.
     moves = [add(struct.pack("<2Bh", 255, 0, 0))]
     for bone, name in enumerate(dials, 1):
-        way = {"left": (0, 1, 0), "right": (0, -1, 0)}.get(name, (0, 0, -TURN))
+        way = {"left": (0, REACH * LINE, 0), "right": (0, -REACH * LINE, 0)}.get(name, (0, 0, -TURN))
         moves.append(add(struct.pack("<2Bh3e", bone, RAW_SPOT, 0, *way)))
     animations = add(bytes(ANIMATION * (count + 1)))
     picks = [add(struct.pack("<h", i)) for i in range(count + 1)]

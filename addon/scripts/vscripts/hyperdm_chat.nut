@@ -24,6 +24,7 @@
 	VoteChannel = 2,
 	VoteY = 0.25,
 	FpsMax = 300,
+	GreetAfter = 8.0,
 	// Seconds between two switches by one player, and how many more players the other team may get by one.
 	TeamWait = 10.0,
 	TeamLead = 2,
@@ -33,6 +34,7 @@
 	Help = [
 		[ "!team", "switch sides" ],
 		[ "!fov 75-110", "field of view" ],
+		[ "!hud 16:10", "your screen's shape" ],
 		[ "!model list", "player models" ],
 		[ "!rtv", "change map" ],
 		[ "!votekick name", "kick a player" ],
@@ -83,13 +85,13 @@ function HyperChat::Precache() {
 }
 
 // One file per Steam account, so that a choice outlives the map.
-function HyperChat::FovFile(p) {
+function HyperChat::SaveFile(p, kind) {
 	local parts = split(NetProps.GetPropString(p, "m_szNetworkIDString"), ":]");
-	return parts.len() == 3 ? "hyperdm_fov_" + parts[2] + ".txt" : null;
+	return parts.len() == 3 ? "hyperdm_" + kind + "_" + parts[2] + ".txt" : null;
 }
 
 function HyperChat::LoadFov(p) {
-	local file = FovFile(p);
+	local file = SaveFile(p, "fov");
 	local saved = file == null ? null : FileToString(file);
 	if (saved != null)
 		Fov[p.entindex()] <- saved.tointeger();
@@ -140,6 +142,8 @@ function HyperChat::Command(p, text) {
 		SwitchTeam(p, words);
 	else if (cmd == "fov")
 		SetFov(p, words);
+	else if (cmd == "hud")
+		SetHud(p, words);
 	else if (cmd == "model")
 		SetModelChoice(p, words);
 	else if (cmd == "rtv")
@@ -221,13 +225,42 @@ function HyperChat::SetFov(p, words) {
 		return;
 	}
 	Fov[p.entindex()] <- fov;
-	local file = FovFile(p);
+	local file = SaveFile(p, "fov");
 	if (file != null)
 		StringToFile(file, fov.tostring());
 	// A change among the wide ones has to replace the old value.
 	NetProps.SetPropInt(p, "m_iFOV", 0);
 	ApplyFov(p);
 	Tell(p, "FOV set to " + fov + ".");
+}
+
+function HyperChat::SetHud(p, words) {
+	if (words.len() < 2 || !(words[1] in ::HyperDials.Shapes)) {
+		Tell(p, "Usage: !hud 4:3, 5:4, 16:10, 16:9, 21:9 or 32:9");
+		return;
+	}
+	::HyperDials.Shape[p.entindex()] <- words[1];
+	local file = SaveFile(p, "hud");
+	if (file != null)
+		StringToFile(file, words[1]);
+	Tell(p, "HUD set for " + words[1] + ".");
+}
+
+function HyperChat::LoadHud(p) {
+	local file = SaveFile(p, "hud");
+	local saved = file == null ? null : FileToString(file);
+	if (saved != null && saved in ::HyperDials.Shapes)
+		::HyperDials.Shape[p.entindex()] <- saved;
+}
+
+// The game tells a server neither whether a player takes downloads nor the shape of their screen, so everyone hears of both, once.
+function HyperChat::Greet(p) {
+	local file = SaveFile(p, "met");
+	if (file == null || FileToString(file) != null)
+		return;
+	StringToFile(file, "1");
+	Tell(p, Accent + "Red ERROR signs?" + Plain + " Your downloads are off. Type " + Accent + "cl_downloadfilter all" + Plain + " and " + Accent + "cl_allowdownload 1" + Plain + " in the console, then rejoin.");
+	Tell(p, Accent + "HUD cut off?" + Plain + " Chat !hud 16:10, or your screen's shape.");
 }
 
 function HyperChat::SetModelChoice(p, words) {
@@ -467,7 +500,10 @@ function HyperChat::OnGameEvent_player_spawn(params) {
 	if (!(id in Seen) && p.GetTeam() != HyperTeam.SPECTATOR) {
 		Seen[id] <- true;
 		LoadFov(p);
+		LoadHud(p);
 		CheckFps(p);
+		// By then the welcome page is closed.
+		EntFireByHandle(p, "RunScriptCode", "::HyperChat.Greet(self)", GreetAfter, null, null);
 	}
 }
 
