@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import cones, pack, puddles, relief
+from tools import cones, pack, puddles, relief, weather
 from tools.vrad import bsp as b
 from tools.vrad import cubemap, game, heaven, lights, scene
 
@@ -300,6 +300,7 @@ def make(name, fast=False):
 
     ambient = sky[[0, 1, 2, 3, 4]].mean((0, 1, 2))
     games = world.store(out, lights.world(bsp, layers, ambient))
+    weather.stain(bsp)
     # Props faded out in plain sight. One that fades at nothing is hidden on purpose.
     near = static["fade"][:, 1] > HIDDEN
     static["flags"][near] &= 0xFE

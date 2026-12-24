@@ -10,11 +10,18 @@ from tools.vrad import game
 
 SIDE = 512
 HOME = "hyperdm/world"
+# Players keep the first file they got under a name, so relief that changes needs a new folder.
+BUMPS = "hyperdm/walls"
 SHADERS = ("lightmappedgeneric", "worldvertextransition")
 # How deep a surface looks, and how much of that is coarse shape instead of grain.
 DEPTH = {"brick": (2.6, 0.7), "tile": (1.5, 0.7), "metal": (1.6, 0.6), "metalpanel": (1.6, 0.6), "metalvent": (1.6, 0.6), "wood": (1.8, 0.5), "plaster": (1.7, 0.45),
          "dirt": (2.8, 0.5), "mud": (2.8, 0.5), "gravel": (3.0, 0.5), "grass": (2.4, 0.4)}
 PLAIN = 2.2, 0.55
+# Painted fronts of houses: their few marks would show the repeat, so they keep hardly more than grain.
+PAINTED = ("building_template/",)
+PAINT = 0.7, 0.2
+# Pictures whose edges differ by this much more than their neighbouring rows get flat ones, this many pixels wide.
+SEAM, MARGIN = 2.0, 10
 # Fine grain over the picture, for walls seen from up close: how often it repeats per repeat of the picture, and how strong it is.
 GRAIN = {"metal": (5.3, 0.6), "wood": (4.3, 0.7), "ground": (5.7, 0.8), "concrete": (3.7, 0.75)}
 # Surfaces with less than this many square units in a map stay as they are.
@@ -35,6 +42,11 @@ def normals(picture, depth, coarse):
     fine, wide = grey - blur(grey, 3), blur(grey, 1.5) - blur(grey, 24)
     fine, wide = (np.tanh(a / max(a.std() * 2.5, 0.012)) * min(1, a.std() / 0.02) for a in (fine, wide))
     height = depth * ((1 - coarse) * fine + coarse * 2 * wide)
+    for axis in (0, 1):
+        step = abs(np.diff(grey, axis=axis, append=grey.take([0], axis)))
+        if step.take(-1, axis).mean() > SEAM * step.mean():
+            from_edge = np.minimum(np.arange(grey.shape[axis]), np.arange(grey.shape[axis])[::-1]) / MARGIN
+            height *= np.clip(from_edge, 0, 1).reshape((-1, 1) if axis == 0 else (1, -1))
     slope = [(np.roll(height, 1, k) - np.roll(height, -1, k)) / 2 for k in (1, 0)]
     out = np.stack([*slope, np.ones_like(height)], -1)
     out /= np.linalg.norm(out, axis=-1, keepdims=True)
@@ -57,7 +69,7 @@ def build(files, picture, surface, out, side):
     image = data and game.texture(data, 4096)
     if image is None or min(image.shape[:2]) < 32:
         return False
-    vtf.write(out, normals(fit(image, side), *DEPTH.get(surface, PLAIN)))
+    vtf.write(out, normals(fit(image, side), *(PAINT if picture.lower().startswith(PAINTED) else DEPTH.get(surface, PLAIN))))
     vtf.compress(out)
     return True
 
@@ -86,7 +98,7 @@ def dress(bsp, files, made):
         for key, bump in (("$basetexture", "$bumpmap"), ("$basetexture2", "$bumpmap2")):
             if key in keys:
                 picture = re.sub("/+", "/", keys[key].removesuffix(".vtf").replace("\\", "/"))
-                path = f"{HOME}/{picture.replace('/', '_')}_n"
+                path = f"{BUMPS}/{picture.replace('/', '_')}_n"
                 target = made / f"materials/{path}.vtf"
                 side = SIDE if area[i] > MUCH else SIDE // 2
                 if target.exists() and wide(target) >= side or build(files, picture, keys.get("$surfaceprop"), target, side):
