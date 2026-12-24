@@ -1,5 +1,4 @@
 const GLUON_DAMAGE = 1024;
-const GLUON_SINE = 16;
 
 // Half-Life's gluon gun, for whoever carries the match's great gun (hyperdm_prize.nut): the same range and splash size, about twice the damage, and it runs dry.
 ::HyperGluon <- {
@@ -17,16 +16,13 @@ const GLUON_SINE = 16;
 	HumAfter = 2.0,
 	ShakeEvery = 1.5,
 	Glow = "70 120 255",
-	// A coil around a straight core. The game rounds noise down to steps of 0.251, and one step is a coil of 25 units.
-	// Around those a wide glow, and thin lightning.
-	Beams = [ { width = 9.0, noise = 0.0, color = "25 50 220", amount = 45, sine = false }, { width = 2.4, noise = 0.26, color = "60 110 255", amount = 220, sine = true },
-	          { width = 3.5, noise = 1.0, color = "50 70 255", amount = 130, sine = false }, { width = 1.0, noise = 3.0, color = "170 210 255", amount = 200, sine = false },
-	          { width = 1.2, noise = 0.0, color = "190 220 255", amount = 220, sine = false } ],
+	// A streaked glow, two strands wound around a thin core, and lightning.
+	Beams = [ { look = "ray", width = 13.0, color = "40 80 255", amount = 200, scroll = 40 }, { look = "coil", width = 7.0, color = "90 160 255", amount = 255, scroll = 25 },
+	          { look = "plain", width = 0.6, color = "120 180 255", amount = 200 }, { look = "plain", width = 0.4, color = "110 150 255", amount = 160, noise = 1.5 } ],
 	// From tools/flares.py.
 	Hit = "hyperdm_gluon_hit",
 	Mouth = "hyperdm_gluon_muzzle",
 	Flare = "sprites/light_glow02_add.vmt",
-	Texture = "sprites/laserbeam.vmt",
 	Sounds = { Start = "weapons/gluon/egon_windup2.wav", Run = "weapons/gluon/egon_run3.wav", Off = "weapons/gluon/egon_off1.wav" },
 
 	Left = 0.0,
@@ -47,7 +43,6 @@ const GLUON_SINE = 16;
 function HyperGluon::Precache() {
 	foreach (name, path in Sounds)
 		PrecacheSound(path);
-	PrecacheModel(Texture);
 	PrecacheModel(Flare);
 }
 
@@ -61,14 +56,8 @@ function HyperGluon::Light(p, from, to, name) {
 	local start = flare("start", from, 0.12);
 	local end = flare("end", to, 0.5);
 	local parts = { start = start, end = end, extra = [] };
-	foreach (beam in Beams) {
-		local ent = SpawnEntityFromTable("env_beam", { LightningStart = name + "start", LightningEnd = name + "end", texture = Texture, rendercolor = beam.color,
-		                                               renderamt = beam.amount, BoltWidth = beam.width, NoiseAmplitude = beam.noise, TextureScroll = 25, life = 0, spawnflags = 1 });
-		if (beam.sine)
-			NetProps.SetPropInt(ent, "m_nBeamFlags", NetProps.GetPropInt(ent, "m_nBeamFlags") | GLUON_SINE);
-		ent.AcceptInput("TurnOn", "", null, null);
-		parts.extra.append(ent);
-	}
+	foreach (layer in Beams)
+		parts.extra.append(::HyperFx.Ray(name + "start", name + "end", layer));
 	local burn = @(effect, origin, holder) (function(e) { e.AcceptInput("SetParent", "!activator", holder, holder); return e; })
 		(SpawnEntityFromTable("info_particle_system", { origin = origin, effect_name = effect, start_active = 1 }));
 	parts.extra.append(burn(Hit, to, end));

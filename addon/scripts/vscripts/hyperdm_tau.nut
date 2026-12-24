@@ -23,12 +23,11 @@ const TAU_STOP = 4;
 	BounceBelow = 0.5,
 	BlastReach = 1.75,
 
-	BeamTexture = "sprites/laserbeam.vmt",
 	BeamLife = 0.18,
-	// Each beam is a white core in its colour and a wide glow, which go out one after the other. A charged one leaves a coil behind.
-	ShotBeam = [ { color = "255 110 20", width = 9.0, amount = 70, life = 0.08 }, { color = "255 160 40", width = 2.4, amount = 255, life = 0.18 }, { color = "255 245 220", width = 1.0, amount = 255, life = 0.12 } ],
-	ChargeBeam = [ { color = "255 110 20", width = 26.0, amount = 90, life = 0.14 }, { color = "255 170 60", width = 7.0, amount = 255, life = 0.22 }, { color = "255 250 235", width = 3.0, amount = 255, life = 0.28 },
-	               { color = "255 140 40", width = 1.6, amount = 220, life = 0.45, coil = 0.26 }, { color = "255 200 120", width = 0.8, amount = 200, life = 0.35, noise = 3.0 } ],
+	// Each beam is a pale core in a streaked glow. A charged one is wound in two strands that hang in the air for a moment.
+	ShotBeam = [ { look = "ray", color = "255 120 30", width = 9.0, amount = 255, life = 0.25, scroll = 30 }, { look = "plain", color = "255 215 150", width = 0.7, amount = 255, life = 0.14 } ],
+	ChargeBeam = [ { look = "ray", color = "255 110 25", width = 26.0, amount = 255, life = 0.45, scroll = 30 }, { look = "plain", color = "255 235 200", width = 1.6, amount = 255, life = 0.25 },
+	               { look = "coil", color = "255 170 70", width = 11.0, amount = 255, life = 0.7, scroll = 12 }, { look = "plain", color = "255 190 110", width = 0.5, amount = 200, life = 0.35, noise = 2.0 } ],
 	// From tools/flares.py.
 	Effects = { Hit = "hyperdm_tau_hit", Blast = "hyperdm_tau_blast", Muzzle = "hyperdm_tau_muzzle", Charge = "hyperdm_tau_charge" },
 	Coil = null,
@@ -47,7 +46,6 @@ const TAU_STOP = 4;
 function HyperTau::Precache() {
 	foreach (name, path in Sounds)
 		PrecacheSound(path);
-	PrecacheModel(BeamTexture);
 }
 
 function HyperTau::Animate(p, name) {
@@ -100,12 +98,9 @@ function HyperTau::Beam(from, to, look) {
 	local ents = [ SpawnEntityFromTable("info_target", { targetname = name + "a", origin = from }), SpawnEntityFromTable("info_target", { targetname = name + "b", origin = to }) ];
 	local longest = 0.0;
 	foreach (layer in look) {
-		local coil = "coil" in layer;
-		local beam = SpawnEntityFromTable("env_beam", { LightningStart = name + "a", LightningEnd = name + "b", texture = BeamTexture, rendercolor = layer.color, renderamt = layer.amount,
-		                                                BoltWidth = layer.width, life = 0, NoiseAmplitude = coil ? layer.coil : "noise" in layer ? layer.noise : 0, spawnflags = 1 });
-		if (coil)
-			NetProps.SetPropInt(beam, "m_nBeamFlags", NetProps.GetPropInt(beam, "m_nBeamFlags") | GLUON_SINE);
-		beam.AcceptInput("TurnOn", "", null, null);
+		local beam = ::HyperFx.Ray(name + "a", name + "b", layer);
+		foreach (step in [ 1, 2, 3, 4 ])
+			EntFireByHandle(beam, "Alpha", (layer.amount * (1.0 - step * 0.2)).tointeger().tostring(), layer.life * step * 0.2, null, null);
 		EntFireByHandle(beam, "Kill", "", layer.life, null, null);
 		longest = layer.life > longest ? layer.life : longest;
 	}

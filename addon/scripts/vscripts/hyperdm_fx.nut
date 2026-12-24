@@ -1,3 +1,5 @@
+const FX_SHADEIN = 64;
+
 ::HyperFx <- {
 	Id = "fx",
 	ScanEvery = 0.03,
@@ -27,6 +29,10 @@
 	Spark = "hyperdm_shot_hit",
 	Scattered = "weapon_shotgun",
 	Reach = 8192.0,
+	// The last two come from tools/rays.py.
+	Rays = { plain = "sprites/laserbeam.vmt", ray = "sprites/hyperdm_beam_ray.vmt", coil = "sprites/hyperdm_beam_coil.vmt" },
+	Narrow = 0.5,
+	FadeIn = 24.0,
 
 	MaxLights = 12,
 
@@ -34,6 +40,11 @@
 	Clips = {},
 	Lights = [],
 	ScanAt = 0.0
+}
+
+function HyperFx::Precache() {
+	foreach (path in Rays)
+		PrecacheModel(path);
 }
 
 function HyperFx::Glow(origin, color, bright, radius, parent = null) {
@@ -115,6 +126,17 @@ function HyperFx::Fired(p, muzzle, cls) {
 	if (cls != Scattered)
 		Strike(p);
 	::HyperWet.Shot(p);
+}
+
+// One layer of a beam between two named entities. It starts thin and faint, as the gun is close to the eye.
+function HyperFx::Ray(from, to, layer) {
+	local beam = SpawnEntityFromTable("env_beam", { LightningStart = from, LightningEnd = to, texture = Rays[layer.look], rendercolor = layer.color, renderamt = layer.amount, BoltWidth = layer.width,
+	                                                NoiseAmplitude = "noise" in layer ? layer.noise : 0, TextureScroll = "scroll" in layer ? layer.scroll : 0, life = 0, spawnflags = 1 });
+	NetProps.SetPropFloat(beam, "m_fWidth", layer.width * Narrow);
+	NetProps.SetPropFloat(beam, "m_fFadeLength", FadeIn);
+	NetProps.SetPropInt(beam, "m_nBeamFlags", NetProps.GetPropInt(beam, "m_nBeamFlags") | FX_SHADEIN);
+	beam.AcceptInput("TurnOn", "", null, null);
+	return beam;
 }
 
 // Sends a particle effect off along a direction.
