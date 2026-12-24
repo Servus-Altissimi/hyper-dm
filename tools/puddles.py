@@ -1,6 +1,6 @@
 """Puddles on the floors of a map: overlays that mirror the room, seen from where each one lies.
 
-    python3 -m tools.puddles           write where they lie for the script, which makes steps in them sound wet
+    python3 -m tools.puddles           move those cut off by a curb in the baked maps, and write where they lie for the script
 """
 import struct
 from pathlib import Path
@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "addon/scripts/vscripts/hyperdm_puddles.nut"
 # The part of an overlay that is under water.
 WET = 0.65
+# How far water stays from the edge of a floor.
+EDGE = 3.0
 MATERIAL = """LightmappedGeneric
 {
 	"$basetexture" "%s/puddle%d"
@@ -47,6 +49,10 @@ def shape(seed):
     out[..., :3] = 20, 22, 24
     out[..., 3] = np.clip(wet, 0, 1) * 255
     return out
+
+
+# Where each shape has water, from -1 to 1.
+WATER = [np.argwhere(shape(i)[2::4, 2::4, 3] > 4)[:, ::-1] * 8 / SIDE - 1 + 5 / SIDE for i in range(SHAPES)]
 
 
 def textures(made):
@@ -80,6 +86,22 @@ def inside(points, outline):
     return (side >= -0.01).all(1) | (side <= 0.01).all(1)
 
 
+def beneath(at, half, across, kind, level):
+    """The faces of a floor under a puddle, or None when water would be cut off at the edge of that floor."""
+    x, y = WATER[kind].T * half[:, None] + np.sign(WATER[kind].T) * EDGE
+    points = at[:2] + x[:, None] * across + y[:, None] * np.array([-across[1], across[0]])
+    dry, faces = np.ones(len(points), bool), []
+    low, high = points.min(0), points.max(0)
+    for face, outline in level:
+        if (outline.max(0) < low).any() or (outline.min(0) > high).any():
+            continue
+        hit = inside(points, outline)
+        dry &= ~hit
+        if hit.any():
+            faces.append(face)
+    return None if dry.any() or len(faces) > 64 else faces
+
+
 def spots(bsp, count, seed, away=()):
     """Places for puddles that lie on floor almost to their edges: (middle, half width, half depth, turn, faces)."""
     rng, found, choices, levels = np.random.default_rng(seed), [], [], floors(bsp)
@@ -97,12 +119,9 @@ def spots(bsp, count, seed, away=()):
         if any(np.linalg.norm(spot - f[0]) < 480 for f in found) or any(np.linalg.norm(spot - a) < 40 for a in away):
             continue
         across = np.array([np.cos(angle), np.sin(angle)])
-        s, t = np.meshgrid(np.linspace(-0.8, 0.8, 9), np.linspace(-0.8, 0.8, 9))
-        grid = at + s.reshape(-1, 1) * half[0] * across + t.reshape(-1, 1) * half[1] * np.array([-across[1], across[0]])
-        hits = [(face, inside(grid, outline)) for face, outline in levels[z]]
-        hits = [(face, h) for face, h in hits if h.any()]
-        if hits and len(hits) <= 60 and np.any([h for _, h in hits], 0).mean() > 0.9:
-            found.append((spot, half, across, [face for face, _ in hits]))
+        faces = beneath(spot, half, across, len(found) % SHAPES, levels[z])
+        if faces:
+            found.append((spot, half, across, faces))
     return found
 
 
@@ -131,6 +150,28 @@ def lay(bsp, name, found, tint=(1.5, 1.5, 1.5)):
     return out
 
 
+def settle(bsp):
+    """Moves puddles that are cut off to the nearest place where they fit, and shrinks them only as far as they must. Returns how many."""
+    rows, levels, moved = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY).copy(), floors(bsp), 0
+    steps = sorted(((x, y) for x in range(-160, 161, 8) for y in range(-160, 161, 8)), key=lambda s: np.hypot(*s))
+    for i, row in enumerate(ours(bsp, rows)):
+        r, level = rows[row], levels[round(float(rows[row]["at"][2]), 1)]
+        half, across = abs(r["corners"][0, :2]), r["corners"][:2, 2].copy()
+        tries = ((size, step) for size in (1.0, 0.85, 0.7, 0.55, 0.4) for step in steps)
+        for size, step in tries:
+            faces = beneath(r["at"][:2] + step, half * size, across, i % SHAPES, level)
+            if faces:
+                break
+        else:
+            raise ValueError(f"no room for the puddle at {r['at']}")
+        moved += size < 1 or step != (0, 0)
+        r["at"][:2] += step
+        r["corners"][:, :2] *= size
+        r["count"], r["faces"][:len(faces)] = len(faces), faces
+    bsp.lumps[b.OVERLAYS] = rows.tobytes()
+    return moved
+
+
 def mirrors(name, found, see):
     """The picture each puddle reflects. see(cameras) returns pictures. The game takes these only as floats while it draws in HDR."""
     seen, out = see([c for at, *_ in found for c in cubemap.cameras(at + [0, 0, 20], MIRROR)]) if found else [], {}
@@ -154,16 +195,27 @@ def blank(kind):
     return head.ljust(80, b"\0") + bytes(7 * sum(vtf.mip_size(kind, MIRROR >> i, MIRROR >> i) for i in range(mips)))
 
 
+def ours(bsp, rows):
+    """Which overlays are puddles."""
+    tex, data, names = bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
+    return [i for i, r in enumerate(rows) if names[data[tex[r["tex"]]["data"]]["name"]].startswith(f"{HOME}/wet/")]
+
+
 def listed(bsp):
     """The puddles in a baked map: [(middle, half width, half depth, turn in degrees)]."""
-    tex, data, names = bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
     rows = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY)
-    rows = [r for r in rows if names[data[tex[r["tex"]]["data"]]["name"]].startswith(f"{HOME}/wet/")]
+    rows = rows[ours(bsp, rows)]
     return [(r["at"], *(abs(r["corners"][0, :2]) * WET), np.degrees(np.arctan2(r["corners"][1, 2], r["corners"][0, 2]))) for r in rows]
 
 
 def main():
-    maps = {path.stem[3:]: listed(b.Bsp(path)) for path in sorted((ROOT / "run/maps").glob("dm_*.bsp"))}
+    maps = {}
+    for path in sorted((ROOT / "run/maps").glob("dm_*.bsp")):
+        bsp = b.Bsp(path)
+        if moved := settle(bsp):
+            bsp.write(path, bsp.games())
+        maps[path.stem[3:]] = listed(bsp)
+        print(f"{path.stem}: moved {moved} of {len(maps[path.stem[3:]])}", flush=True)
     blocks = []
     for name, found in maps.items():
         rows = ",\n".join(f"\t\t[Vector({at[0]:.0f}, {at[1]:.0f}, {at[2]:.0f}), {wide:.0f}, {deep:.0f}, {turn:.0f}]" for at, wide, deep, turn in found)
