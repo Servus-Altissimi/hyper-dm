@@ -23,6 +23,8 @@ const PRIZE_DUCKING = 2;
 	BotAim = 0.99,
 	BotRange = 2000.0,
 	BotLook = 0.2,
+	// Seconds an enemy has to stay in a bot's sights before it fires.
+	BotReact = 0.6,
 
 	EyeSprite = "sprites/hyperdm_eye.vmt",
 	EyeColor = "255 150 20",
@@ -37,7 +39,7 @@ const PRIZE_DUCKING = 2;
 	Ground = null,
 	Gun = null,
 	ArmAt = 0.0,
-	Look = { at = 0.0, seen = false },
+	Look = { at = 0.0, seen = false, since = null },
 	Posed = { name = "", at = 0.0 },
 	// What a bot had to give up for the great gun, to drop when it loses it.
 	Taken = [],
@@ -206,9 +208,13 @@ function HyperPrize::Aims(p, now, look) {
 			continue;
 		local t = { start = eye, end = other.GetCenter(), mask = HyperMask.SHOT, ignore = p };
 		TraceLineEx(t);
-		if (("enthit" in t) && t.enthit == other)
-			return look.seen = true;
+		if (("enthit" in t) && t.enthit == other) {
+			if (look.since == null)
+				look.since = now;
+			return look.seen = now - look.since >= BotReact;
+		}
 	}
+	look.since = null;
 	return false;
 }
 

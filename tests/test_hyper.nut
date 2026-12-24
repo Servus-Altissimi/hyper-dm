@@ -1059,6 +1059,8 @@ Run({
 		::HyperAk.DrawAt = 0.0;
 		Wait(0.5);
 		Check("in hand, the old one hidden", bot.props.m_hActiveWeapon == gun && (old.props.m_fEffects & 32) != 0);
+		Check("holds its fire at first", gun.clip == 30);
+		Wait(::HyperPrize.BotReact);
 		Check("fires at whom it sees", gun.clip < 30);
 	},
 
@@ -1336,6 +1338,8 @@ Run({
 		Check("nobody in sight", !::HyperGluon.Firing);
 		AimAt(Vector(900, 0, 40), enemy);
 		Tick(::HyperPrize.BotLook);
+		Check("takes a moment", !::HyperGluon.Firing);
+		Wait(::HyperPrize.BotReact + ::HyperPrize.BotLook);
 		Check("fires at an enemy", ::HyperGluon.Firing);
 	},
 

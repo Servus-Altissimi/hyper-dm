@@ -30,6 +30,8 @@ const AK_ACTIVE = 2;
 
 	// The bots do not know this gun, so they are told to draw it.
 	DrawEvery = 2.0,
+	// How much wider they shoot. Their shots to the head count as any other.
+	BotCone = 0.05,
 
 	Hands = {},
 	DrawAt = 0.0
@@ -88,7 +90,7 @@ function HyperAk::Stray(a, cone) {
 }
 
 function HyperAk::Shoot(p, gun, hand) {
-	local dir = Stray(p.EyeAngles(), hand.cone);
+	local dir = Stray(p.EyeAngles(), IsPlayerABot(p) ? hand.cone + BotCone : hand.cone);
 	local eye = p.EyePosition();
 	local shot = ::HyperPortal.Follow(eye, dir, Reach, p);
 	local kick = Kicks[hand.burst < Kicks.len() ? hand.burst : Kicks.len() - 2 + hand.burst % 2];
@@ -98,13 +100,13 @@ function HyperAk::Shoot(p, gun, hand) {
 	Play(p, Sounds.Fire, 1, 95);
 	::HyperTau.Animate(p, "fire" + kick);
 	p.ViewPunch(QAngle(-Punch, RandomFloat(-Punch, Punch) * 0.5, 0));
-	Land(p, gun, hand, shot, Damage, Head);
+	Land(p, gun, hand, shot, Damage, IsPlayerABot(p) ? 1.0 : Head);
 }
 
 function HyperAk::Hold(p, gun, now) {
 	local id = p.entindex();
 	if (!(id in Hands))
-		Hands[id] <- { cone = Tight, burst = 0, next = 0.0, tracer = null, aim = null, posed = { name = "", at = 0.0 }, look = { at = 0.0, seen = false }, reload = -1.0, step = 0 };
+		Hands[id] <- { cone = Tight, burst = 0, next = 0.0, tracer = null, aim = null, posed = { name = "", at = 0.0 }, look = { at = 0.0, seen = false, since = null }, reload = -1.0, step = 0 };
 	local hand = Hands[id];
 	if (now > hand.next + Rest) {
 		hand.cone = hand.cone - Settle * ::HyperDM.LastDelta > Tight ? hand.cone - Settle * ::HyperDM.LastDelta : Tight;
