@@ -31,6 +31,8 @@ const NO_DRAW = 32;
 	TellAfter = 3.0,
 	Blink = 0.1,
 	Told = {},
+	CheckEvery = 2.0,
+	CheckAt = 0.0,
 	TellAt = null,
 	BlinkAt = null,
 
@@ -58,6 +60,25 @@ function HyperProps::Walls(input) {
 	local e = null;
 	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
 		e.AcceptInput(input, "", null, null);
+}
+
+function HyperProps::WallsOn() {
+	local on = 0, e = null;
+	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
+		on += NetProps.GetPropInt(e, "m_bActive");
+	return on;
+}
+
+// Whatever turned them back on, they do not stay on. A door also shuts the view behind it, gun portals or not.
+function HyperProps::Check() {
+	local on = WallsOn();
+	if (on > 0) {
+		::HyperDM.Log("props: " + on + " hiding walls were on again");
+		Walls("Deactivate");
+	}
+	local e = null;
+	while ((e = Entities.FindByClassname(e, "func_areaportal")) != null)
+		e.AcceptInput("Open", "", null, null);
 }
 
 function HyperProps::OnGameEvent_player_spawn(params) {
@@ -88,9 +109,7 @@ function HyperProps::Retell(now) {
 
 // Writes to the server log what stands around a player who sees something missing.
 function HyperProps::Report(p) {
-	local eye = p.EyePosition(), a = p.EyeAngles(), on = 0, e = null;
-	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
-		on += NetProps.GetPropInt(e, "m_bActive");
+	local eye = p.EyePosition(), a = p.EyeAngles(), on = WallsOn(), e = null;
 	local held = ::HyperPortal.Burden(p);
 	::HyperDM.Log("bug: " + GetMapName() + " eye " + eye.x + " " + eye.y + " " + eye.z + " angles " + a.x + " " + a.y + " walls on " + on
 	              + " holds " + (held == null ? "nothing" : held.entindex().tostring()));
@@ -134,6 +153,11 @@ function HyperProps::Soften() {
 		if (prop.GetClassname() == "prop_physics_respawnable" && (NetProps.GetPropInt(prop, "m_fEffects") & NO_DRAW)) {
 			broken.append(prop);
 			continue;
+		}
+		// Only a lying body's box is meant to be unseen.
+		if ((NetProps.GetPropInt(prop, "m_fEffects") & NO_DRAW) && ::HyperCorpse.Entry(prop) == null) {
+			::HyperDM.Log("props: " + prop.GetModelName() + " was not drawn");
+			prop.SetDrawEnabled(true);
 		}
 		seen[prop] <- (prop in Known) ? Known[prop] : Meet(prop);
 		if (seen[prop])
@@ -187,6 +211,10 @@ function HyperProps::Tick(now) {
 	if (Shown == null || !Shown.IsValid())
 		Show();
 	Retell(now);
+	if (now >= CheckAt && BlinkAt == null) {
+		CheckAt = now + CheckEvery;
+		Check();
+	}
 	if (now >= SoftAt) {
 		SoftAt = now + SoftEvery;
 		Soften();
