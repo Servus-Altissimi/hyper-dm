@@ -9,7 +9,7 @@
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
 	// As in hyperdm_mapcycle.txt. Players see what follows the version.
-	Maps = [ "hyper4_lockdown", "hyper3_overwatch", "hyper3_powerhouse", "hyper3_resistance", "hyper4_runoff", "hyper3_steamlab", "hyper3_underpass" ],
+	Maps = [ "hyper4_lockdown", "hyper4_overwatch", "hyper3_powerhouse", "hyper3_resistance", "hyper4_runoff", "hyper3_steamlab", "hyper3_underpass" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,

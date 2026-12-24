@@ -45,7 +45,7 @@ Server owners can override any knob without editing the mod: put a `scripts/vscr
 
 ```
 python3 -m tools run                         install the mod and start srcds on the LAN address, port 27015, restarting after crashes
-python3 -m tools run --map hyper3_overwatch --port 27016 --players 12 --dev
+python3 -m tools run --map hyper4_overwatch --port 27016 --players 12 --dev
 python3 -m tools send "changelevel hyper4_runoff"   a console command over RCON (--port for another server)
 python3 -m tools smoke --port 27050           run tests/game/*.nut on a live server and print the results
 python3 -m tools crashtest [--stock]          kill a bot every 5 s until the server crashes, 5 runs, on port 27030

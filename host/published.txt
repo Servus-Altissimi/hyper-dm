@@ -27,6 +27,7 @@ c9519a57be0d80f1 maps/hyper3_resistance.bsp
 3941ac27748c0c21 maps/hyper3_steamlab.bsp
 b0cb6e077f4d953b maps/hyper3_underpass.bsp
 7ffd9e011f929de2 maps/hyper4_lockdown.bsp
+b30464930f43d34f maps/hyper4_overwatch.bsp
 a6cfa2855aa259aa maps/hyper4_runoff.bsp
 b963f00502faea3c materials/correction/hyperdm_clarity.raw
 d59e12b0ac7813ca materials/correction/hyperdm_hyper.raw

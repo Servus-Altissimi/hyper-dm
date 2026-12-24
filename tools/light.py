@@ -79,6 +79,8 @@ class Look:
 
 
 NIGHT = dict(top=(0.004, 0.018, 0.035), low=(0.03, 0.12, 0.15), stars=0.9, clouds=(0.012, 0.035, 0.045))
+# Clouds with gaps, for a map where it rains.
+RAIN = dict(stars=0.0, cover=0.8, clouds=(0.03, 0.06, 0.07))
 
 LOOKS = {
     "lockdown": Look(
@@ -87,7 +89,7 @@ LOOKS = {
         lamps={"prison_flourescentlight001b": Lamp(MINT, 130, skin=1, every=3), "prison_flourescentlight001a": Lamp(MINT, 130, skin=1, every=3),
                "prison_cagedlight001a": Lamp(EMBER, 90, every=2)}),
     "overwatch": Look(
-        puddles=18, aim=(-36, 50), sun=(150, 210, 255), level=560, air=3.0, fog=(600, 7000, 0.75), haze=(18, 50, 62), **NIGHT,
+        puddles=18, aim=(-36, 50), sun=(150, 210, 255), level=560, air=3.0, fog=(600, 7000, 0.75), haze=(18, 50, 62), **(NIGHT | RAIN),
         warm=(SODIUM, 1.6), mint=(MINT, 1.8), lamps={"lamppost03a_off": Lamp(SODIUM, 3600, down=20, arm=(0, 95, 435), glow=0.9)}),
     "powerhouse": Look(
         puddles=15, aim=(-20, 225), sun=(255, 160, 80), level=1500, air=0.55, top=(0.05, 0.16, 0.24), low=(0.9, 0.42, 0.16), clouds=(0.10, 0.10, 0.13),
