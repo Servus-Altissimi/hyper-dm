@@ -1,0 +1,213 @@
+"""Health, armour and ammunition as a model in a player's second gun slot, for a HUD that needs nothing installed.
+
+    python3 -m tools.dials         write it into run/pack
+
+Every digit is a strip on a bone of its own, and the server turns that bone with a pose parameter.
+"""
+import struct
+import xml.etree.ElementTree as ET
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from tools import hud, logo, model, vtf
+
+NAME = "models/hyperdm/dials"
+HOME = "materials/hyperdm/dials_"
+# Closer than any gun reaches, or the gun would cover it.
+DEPTH = 1.25
+# The game's 480 lines at that depth.
+LINE = 11.25 / 480 * DEPTH / 10
+# How far a bone sinks from 0 to 1; a half float holds it exactly. A step is a tenth of 250/255, and longer than the screen is tall.
+TURN = 16.0
+STEP = TURN * 25 / 255
+SEQUENCE, ANIMATION, POSE = 212, 100, 20
+DELTA, RAW_SPOT, BY_POSE = 0x4, 0x1, 0x4000
+
+SHEET = (512, 256)
+DIGIT, ICON = (48, 96), 64
+TOP, TALL = 434, 32
+# Plate: which side it hangs on, how far from that side, its width, and its digits as (x in the plate, width, down).
+PLATES = {
+    "health": (-1, 16, 96, [(34 + i * 17, 17, 0) for i in range(3)]),
+    "suit": (-1, 116, 96, [(34 + i * 17, 17, 0) for i in range(3)]),
+    "ammo": (1, 140, 124, [(34 + i * 17, 17, 0) for i in range(3)] + [(88 + i * 10, 10, 7) for i in range(3)]),
+    "alt": (1, 206, 62, [(32 + i * 13, 13, 4) for i in range(2)]),
+}
+# Where each width of plate is on the sheet.
+PANELS = {96: (0, 160), 124: (192, 160), 62: (256, 96)}
+GRAIN = 5.0
+# Which mesh turns red.
+HEALTH = 2
+FLAT = '''"UnlitGeneric"
+{
+	"$basetexture" "hyperdm/dials_sheet"
+	"$model" "1"
+	"$translucent" "1"
+	"$nocull" "1"
+	"$nofog" "1"
+%s}
+'''
+# Changes nothing but the depth, or a gun drawn later would cover the plates.
+HOLD = '''"Modulate"
+{
+	"$basetexture" "vgui/white"
+	"$model" "1"
+	"$writez" "1"
+	"$nocull" "1"
+	"$nofog" "1"
+}
+'''
+NOISE = '''"Modulate"
+{
+	"$basetexture" "hyperdm/dials_grain"
+	"$model" "1"
+	"$mod2x" "1"
+	"$nocull" "1"
+	"$nofog" "1"
+	"$x" "0.0"
+	"$y" "0.0"
+	"$spot" "[0 0]"
+	"Proxies"
+	{
+		"UniformNoise" { "minVal" "0.0" "maxVal" "1.0" "resultVar" "$spot[0]" }
+		"UniformNoise" { "minVal" "0.0" "maxVal" "1.0" "resultVar" "$spot[1]" }
+		"TextureTransform" { "translateVar" "$spot" "resultVar" "$basetexturetransform" }
+	}
+}
+'''
+
+
+def rgb(color):
+    return tuple(map(int, color.split()))
+
+
+def sheet():
+    amber, dark = rgb(hud.AMBER), rgb(hud.PANEL)
+    page = Image.new("RGBA", SHEET, (*amber, 0))
+    pen = ImageDraw.Draw(page)
+    face = ImageFont.truetype(hud.ROOT / "client/resource/Poppins-700.ttf", 66)
+    for i in range(10):
+        pen.text((DIGIT[0] * (i + 0.5), DIGIT[1] / 2), str(i), font=face, fill=(*amber, 255), anchor="mm")
+    for i, name in enumerate(PLATES):
+        icon = np.array(logo.draw(ET.parse(hud.ART / f"icon_{name}.svg").getroot(), ICON, ICON))
+        icon[..., :3] = amber
+        page.paste(Image.fromarray(icon), (i * ICON, DIGIT[1]))
+    for wide, (x, y) in PANELS.items():
+        panel = Image.new("RGBA", (wide * 2, TALL * 2), (*dark, 0))
+        ImageDraw.Draw(panel).rounded_rectangle((1, 1, wide * 2 - 2, TALL * 2 - 2), 10, fill=(*dark, 170))
+        page.paste(panel, (x, y))
+    return np.asarray(page)
+
+
+def quad(x, y, wide, tall, near, cut):
+    """Corners and texture places of a picture, on the 480 line grid with its middle at 0."""
+    depth = DEPTH - near
+    scale = LINE * depth / DEPTH
+    left, right, low, high = -x * scale, -(x + wide) * scale, (240 - y - tall) * scale, (240 - y) * scale
+    u, v, across, down = cut
+    return (np.array([[depth, left, low], [depth, left, high], [depth, right, high], [depth, right, low]]),
+            np.array([[u, v + down], [u, v], [u + across, v], [u + across, v + down]], float) / SHEET)
+
+
+def mesh(material, parts):
+    count = len(parts)
+    faces = np.concatenate([np.array([[0, 1, 2], [0, 2, 3]]) + 4 * i for i in range(count)])
+    return model.Mesh(material, np.concatenate([spots for (spots, _), _ in parts]), np.tile([-1.0, 0, 0], (4 * count, 1)),
+                      np.concatenate([marks for (_, marks), _ in parts]), faces, [[(bone, 1.0)] for _, bone in parts for _ in range(4)])
+
+
+def shapes():
+    """The meshes, and the name of every dial in order. A dial at step 0 shows nothing, a plate shows at 1 and a digit at one more than itself."""
+    dials, sides = ["left", "right"], {-1: 1, 1: 2}
+    parents = [0, 0]
+    plates, numbers = [], {name: [] for name in PLATES}
+
+    def dial(name, side):
+        dials.append(name)
+        parents.append(sides[side])
+        return len(dials)
+
+    def raised(shape, steps):
+        shape[0][:, 2] += steps * STEP
+        return shape
+
+    for i, (name, (side, away, wide, digits)) in enumerate(PLATES.items()):
+        # As on a 16:9 screen; the two sides move for others.
+        x = side * 480 * 8 / 9 - side * away
+        bone = dial(f"{name}_plate", side)
+        plates.append((raised(quad(x, TOP, wide, TALL, 0, (*PANELS[wide], wide * 2, TALL * 2)), 1), bone))
+        numbers[name].append((raised(quad(x + 8, TOP + 6, 20, 20, 0.01, (i * ICON, DIGIT[1], ICON, ICON)), 1), bone))
+        for k, (right, broad, down) in enumerate(digits):
+            bone = dial(f"{name}_{k}", side)
+            for n in range(10):
+                numbers[name].append((raised(quad(x + right, TOP + down, broad, broad * 2 - 2, 0.01, (n * DIGIT[0], 0, *DIGIT)), n + 1), bone))
+    grain = quad(-560, 0, 1120, 480, 0.05, (0, 0, SHEET[0] * 1120 / 114, SHEET[1] * 480 / 114))
+    meshes = [mesh("dials_hold", plates), mesh("dials_sheet", plates)] + [mesh("dials_sheet", numbers[name]) for name in PLATES] + [mesh("dials_grain", [(grain, 0)])]
+    return meshes, dials, parents
+
+
+def animate(mdl, dials):
+    """Gives each bone after the first a pose parameter: the sides move outward, everything else sinks."""
+    data, count = bytearray(mdl), len(dials)
+
+    def add(body):
+        data.extend(b"\0" * (-len(data) % 4))
+        at = len(data)
+        data.extend(body)
+        return at
+
+    bounds = struct.unpack_from("<6f", data, 104)
+    names = [add(name.encode() + b"\0") for name in ("idle", *dials)]
+    blank = add(b"\0")
+    weights = add(struct.pack(f"<{count + 1}f", *[1.0] * (count + 1)))
+    # Bone 255 ends the list.
+    moves = [add(struct.pack("<2Bh", 255, 0, 0))]
+    for bone, name in enumerate(dials, 1):
+        way = {"left": (0, 1, 0), "right": (0, -1, 0)}.get(name, (0, 0, -TURN))
+        moves.append(add(struct.pack("<2Bh3e", bone, RAW_SPOT, 0, *way)))
+    animations = add(bytes(ANIMATION * (count + 1)))
+    picks = [add(struct.pack("<h", i)) for i in range(count + 1)]
+    layers = add(b"".join(struct.pack("<2hi4f", i + 1, i, BY_POSE, 0, 1, 1, 2) for i in range(count)))
+    sequences = add(bytes(SEQUENCE * (count + 1)))
+    for i in range(count + 1):
+        flags = DELTA if i else 0
+        at = animations + i * ANIMATION
+        struct.pack_into("<2ifii", data, at, -at, names[i] - at, 30.0, flags, 1)
+        struct.pack_into("<i", data, at + 56, moves[i] - at)
+        at = sequences + i * SEQUENCE
+        struct.pack_into("<6i", data, at, -at, names[i] - at, blank - at, flags, -1, 0)
+        struct.pack_into("<6f2i", data, at + 32, *bounds, 1, picks[i] - at)
+        struct.pack_into("<4i", data, at + 68, 1, 1, -1, -1)
+        struct.pack_into("<i", data, at + 156, weights - at)
+    struct.pack_into("<2i", data, sequences + 148, count, layers - sequences)
+    poses = add(bytes(POSE * count))
+    for i in range(count):
+        at = poses + i * POSE
+        struct.pack_into("<2i3f", data, at, names[i + 1] - at, 0, 0, 1, 0)
+    struct.pack_into("<4i", data, 180, count + 1, animations, count + 1, sequences)
+    struct.pack_into("<2i", data, 300, count, poses)
+    data += b"\0" * (-len(data) % 4)
+    struct.pack_into("<i", data, 76, len(data))
+    return bytes(data)
+
+
+def build(pack):
+    meshes, dials, parents = shapes()
+    bones = [model.Bone("root", -1, np.zeros(3))] + [model.Bone(f"dial_{name}", parent, np.zeros(3)) for name, parent in zip(dials, parents)]
+    rows = [[m.material for m in meshes], ["dials_hurt" if i == HEALTH else m.material for i, m in enumerate(meshes)]]
+    path = pack / NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    model.write(path.parent, path.name, meshes, model.Box(np.full(3, 2.0), np.array([DEPTH, 0, 0])), bones=bones, skins=rows)
+    mdl = path.with_suffix(".mdl")
+    mdl.write_bytes(animate(mdl.read_bytes(), dials))
+    vtf.write(pack / f"{HOME}sheet.vtf", sheet())
+    noise = np.random.default_rng(2).normal(127.5, GRAIN, (256, 256)).clip(0, 255).round().astype(np.uint8)
+    vtf.write(pack / f"{HOME}grain.vtf", np.repeat(noise[..., None], 3, 2))
+    red = " ".join(f"{b / a:.2f}" for a, b in zip(rgb(hud.AMBER), rgb(hud.BLOOD)))
+    for name, text in {"sheet": FLAT % "", "hurt": FLAT % f'\t"$color2" "[{red}]"\n', "hold": HOLD, "grain": NOISE}.items():
+        (pack / f"{HOME}{name}.vmt").write_text(text)
+
+
+if __name__ == "__main__":
+    build(hud.ROOT / "run/pack")

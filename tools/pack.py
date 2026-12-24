@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import again, ak, corpse, dmx, flares, footprint, gluon, hud, kick, matter, outline, portal, rays, shader, skins, tau, vtf, world
+from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, outline, portal, rays, shader, skins, tau, vtf, world
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "run/mmod/e"
@@ -390,6 +390,7 @@ def build():
     # Published uncompressed, so it comes after the shrinking.
     footprint.build(PACK)
     rays.build(PACK)
+    dials.build(PACK)
     flares.build(PACK)
     relief()
     files = needs()
