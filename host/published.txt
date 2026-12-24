@@ -29,6 +29,14 @@ b0cb6e077f4d953b maps/hyper3_underpass.bsp
 7ffd9e011f929de2 maps/hyper4_lockdown.bsp
 b30464930f43d34f maps/hyper4_overwatch.bsp
 a6cfa2855aa259aa maps/hyper4_runoff.bsp
+2c8fb1e74fee066f maps/hyper5_overwatch.bsp
+286a920d86960c16 maps/hyper_lockdown1.bsp
+8658a012b73c0a59 maps/hyper_overwatch1.bsp
+a79fb9ff8159c24d maps/hyper_powerhouse1.bsp
+35dbd68d7b7a23a1 maps/hyper_resistance1.bsp
+5ebe0a701f370fcc maps/hyper_runoff1.bsp
+c70dc14c85d90706 maps/hyper_steamlab1.bsp
+9015d14dc6ea3cd8 maps/hyper_underpass1.bsp
 b963f00502faea3c materials/correction/hyperdm_clarity.raw
 d59e12b0ac7813ca materials/correction/hyperdm_hyper.raw
 f308b1c5b2403bc7 materials/correction/hyperdm_teal.raw
@@ -802,7 +810,11 @@ ba9d022912a79d88 materials/models/gibsplat2/gibs/brain.vtf
 ae767dc5fbdbd05c materials/models/gibsplat2/gibs/heart_normal.vtf
 057c6fdf58c4545c materials/models/gibsplat2/gibs/heart.vmt
 5f8791a2d60339e3 materials/models/gibsplat2/gibs/heart.vtf
+423e9cd23040086b materials/models/hyperdm/skins/gordon.vtf
+0b7399564ef3140e materials/models/hyperdm/skins/hecu.vtf
+a1e65a15de54c75a materials/models/hyperdm/skins/miku2.vtf
 2b5267d5fd147c8a materials/models/hyperdm/skins/miku.vtf
+431cda207889a1eb materials/models/hyperdm/skins/teto2.vtf
 05d8e5ea65d8ef1b materials/models/hyperdm/skins/teto.vtf
 57c7b378888c5534 materials/models/hyperdm/tau2/taucannon_illum.vtf
 df6b8b682818a51b materials/models/hyperdm/tau2/taucannon_n.vtf
@@ -969,6 +981,8 @@ b9b9576d9e1d27f6 models/hyperdm/outline2_combine_super_soldier.vvd
 5511de4f9bfbb74d models/hyperdm/outline2_female.dx90.vtx
 69b836ab7b65133e models/hyperdm/outline2_female.mdl
 640e7bccddf52316 models/hyperdm/outline2_female.vvd
+7ea52c137e409488 models/hyperdm/outline2_gordon.vvd
+22d2acc5e897c690 models/hyperdm/outline2_hecu.vvd
 db3433d674f818a0 models/hyperdm/outline2_male.dx90.vtx
 de6e0860686bfbc8 models/hyperdm/outline2_male.mdl
 e8d04daa39dd566c models/hyperdm/outline2_male.vvd
