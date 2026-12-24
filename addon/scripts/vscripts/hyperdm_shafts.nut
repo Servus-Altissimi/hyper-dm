@@ -1,9 +1,9 @@
 ::HyperShafts <- {
 	Id = "shafts",
 	Path = "models/effects/vol_light",
-	Strength = 0.5,
+	Strength = 0.45,
 	// With more than this many they overlap, and each one gets fainter.
-	Crowd = 8,
+	Crowd = 12,
 	FadeFrom = 1800,
 	FadeTo = 2400,
 
