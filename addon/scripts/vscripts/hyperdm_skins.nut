@@ -1,16 +1,22 @@
-// Hatsune Miku among the Combine and Kasane Teto among the rebels. Whoever has not picked a model with !model gets one by chance. The skins come from tools/skins.py.
+// Hatsune Miku and a grunt of Half-Life among the Combine, Kasane Teto and the Gordon of Half-Life among the rebels. Whoever has not picked a model with !model gets one by chance. The skins come from tools/skins.py.
 ::HyperSkins <- {
 	Id = "skins",
 	Path = "models/",
-	Names = { [HyperTeam.COMBINE] = "miku", [HyperTeam.REBELS] = "teto" },
-	// How often chance brings one of the two; the stock models share the rest.
+	Names = { [HyperTeam.COMBINE] = [ "miku", "hecu" ], [HyperTeam.REBELS] = [ "teto", "gordon" ] },
+	// How often chance brings one of them; the stock models share the rest.
 	Share = 0.01,
 
 	Worn = {}
 }
 
+function HyperSkins::All() {
+	local all = clone Names[HyperTeam.COMBINE];
+	all.extend(Names[HyperTeam.REBELS]);
+	return all;
+}
+
 function HyperSkins::Precache() {
-	foreach (name in Names) {
+	foreach (name in All()) {
 		PrecacheModel(Path + name + ".mdl");
 		if (::HyperCorpse.Models.find(name) == null)
 			::HyperCorpse.Models.append(name);
@@ -23,7 +29,8 @@ function HyperSkins::Precache() {
 
 function HyperSkins::Draw(p) {
 	local pool = ::HyperChat.ModelsFor(p);
-	local stock = pool.filter(@(i, name) name != ::HyperSkins.Names[HyperTeam.COMBINE] && name != ::HyperSkins.Names[HyperTeam.REBELS]);
+	local ours = All();
+	local stock = pool.filter(@(i, name) ours.find(name) == null);
 	if (RandomFloat(0.0, 1.0) >= Share)
 		return stock[RandomInt(0, stock.len() - 1)];
 	return pool[RandomInt(0, pool.len() - stock.len() - 1)];

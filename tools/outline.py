@@ -25,7 +25,7 @@ THINGS = ("canister", *GUNS)
 # Also in hyperdm_clarity.nut. Players keep what they once downloaded, so changed shapes need a new name.
 SHAPE = "outline2_"
 # The pack's own player models, from skins.py.
-SKINNED = ("teto", "miku")
+SKINNED = ("teto", "miku", "gordon", "hecu")
 # LineBands in hyperdm_clarity.nut is the number of these.
 # (distance it starts at, units the line sticks out, model detail), so the line stays about as thick on screen.
 # The first starts far enough out to hide your own outline in first person.
