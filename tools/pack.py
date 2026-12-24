@@ -378,7 +378,6 @@ def build():
     gibs()
     hums()
     eyes()
-    footprint.build(PACK)
     hud.build(PACK)
     shader.build(PACK)
     quiet()
@@ -388,6 +387,8 @@ def build():
     print(f"cut up {corpse.build(PACK)} bodies", flush=True)
     print(f"sharpened {world.build(PACK)} world materials", flush=True)
     shrink()
+    # Published uncompressed, so it comes after the shrinking.
+    footprint.build(PACK)
     relief()
     files = needs()
     everything = [p.relative_to(PACK) for p in PACK.rglob("*") if p.is_file()]
