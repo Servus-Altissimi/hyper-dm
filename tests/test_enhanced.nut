@@ -8,6 +8,7 @@ local D = getconsttable().HyperDmg;
 	::HyperDM.Userids.clear();
 	::HyperSkins.Worn.clear();
 	::HyperDials.State.clear();
+	::HyperDials.Shape.clear();
 	::HyperDials.NextAt = 0.0;
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
@@ -956,6 +957,30 @@ Run({
 		::HyperDials.NextAt = 0.0;
 		Tick();
 		Check("counters gone", (p.props["m_Local.m_iHideHUD"] & 8) != 0);
+	},
+
+	dials_fit_the_screen = function() {
+		local p = MakePlayer(1);
+		Spawn(p);
+		Tick();
+		local s = ::HyperDials.State[p.entindex()];
+		Check("wide by default", s.dials[0] == "16:9" && s.dials[1] == "16:9");
+		::HyperChat.Command(p, "!hud 4:3");
+		::HyperDials.NextAt = 0.0;
+		Tick();
+		Check("narrow", s.dials[0] == "4:3" && s.view.props.m_flPoseParameter0 < 0.1);
+		::HyperChat.Command(p, "!hud 7:2");
+		Check("unknown refused", ::HyperDials.Shape[p.entindex()] == "4:3" && Has(Said(p), "Usage"));
+	},
+
+	greets_once = function() {
+		local p = MakePlayer(1);
+		p.props.m_szNetworkIDString <- "[U:1:77]";
+		::HyperChat.Greet(p);
+		Check("told", Has(Said(p), "cl_downloadfilter"));
+		::T.prints.clear();
+		::HyperChat.Greet(p);
+		Check("not again", !Has(Said(p), "cl_downloadfilter"));
 	},
 
 	dials_cap_and_blank = function() {
