@@ -93,7 +93,7 @@ class QAngle {
 class Ent {
 	cls = ""; index = 0; origin = null; vel = null; angles = null; props = null; kv = null; inputs = null; damage = null;
 	health = 100; team = 0; alive = true; bot = false; userid = 0; valid = true; owner = null;
-	gravity = 1.0; eflags = 0; friction = 1.0; move = 2; scope = null; think = null; parent = null; model = ""; clip = -1; kids = null;
+	gravity = 1.0; eflags = 0; friction = 1.0; move = 2; scope = null; think = null; parent = null; model = ""; clip = -1; clipMax = -1; ammo = null; kids = null;
 
 	constructor(c) {
 		cls = c; index = ::T.nextIndex++; origin = Vector(); vel = Vector(); angles = QAngle();
@@ -109,6 +109,9 @@ class Ent {
 	function AddEFlags(f) { eflags = eflags | f; }
 	function IsAlive() { return alive; }
 	function Clip1() { return clip; }
+	function GetMaxClip1() { return clipMax; }
+	function GetPrimaryAmmoType() { return ammo == null ? -1 : ammo[0]; }
+	function GetSecondaryAmmoType() { return ammo == null ? -1 : ammo[1]; }
 	function SetClip1(n) { clip = n; }
 	function LookupSequence(name) { local at = ::T.sequences.find(name); if (at != null) return at; ::T.sequences.append(name); return ::T.sequences.len() - 1; }
 	function ResetSequence(seq) { kv.sequence <- ::T.sequences[seq]; }
@@ -233,6 +236,7 @@ class NetPropsClass {
 	function GetPropVector(e, n) { return Get(e, n, Vector()); }
 	function GetPropString(e, n) { return Get(e, n, ""); }
 	function GetPropEntity(e, n) { return Get(e, n, null); }
+	function GetTable(e, kind, into) { foreach (n, v in e.props) into[n] <- v; }
 }
 ::NetProps <- NetPropsClass();
 
@@ -255,6 +259,7 @@ class EntitiesClass {
 			return cls.find(pattern.slice(0, pattern.len() - 1)) == 0;
 		return cls == pattern;
 	}
+	function CreateByClassname(cls) { return Ent(cls); }
 	function FindByClassname(prev, cls) {
 		for (local i = Next(prev); i < ::T.ents.len(); i++)
 			if (::T.ents[i].valid && Match(::T.ents[i].cls, cls))

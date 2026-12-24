@@ -7,6 +7,8 @@ local D = getconsttable().HyperDmg;
 ::Resets <- [ function() {
 	::HyperDM.Userids.clear();
 	::HyperSkins.Worn.clear();
+	::HyperDials.State.clear();
+	::HyperDials.NextAt = 0.0;
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
 	::HyperLook.Base = null;
@@ -58,6 +60,15 @@ function Said(p) {
 		if (x.ent == p)
 			out.append(x.text);
 	return out;
+}
+
+// What a counter's dials spell.
+function Read(s, first, count) {
+	local text = "";
+	for (local i = first; i < first + count; i++)
+		if (s.dials[i] > 0)
+			text += (s.dials[i] - 1).tostring();
+	return text;
 }
 
 function Sounds(p, sound) {
@@ -916,6 +927,58 @@ Run({
 		::HyperProps.SoftAt = 0.0;
 		Tick();
 		Check("both kinds", (can.eflags & 131072) != 0 && (crate.eflags & 131072) != 0);
+	},
+
+	dials_show_health_and_ammo = function() {
+		local p = MakePlayer(1), gun = Ent("weapon_smg1");
+		gun.clip = 45;
+		gun.clipMax = 45;
+		gun.ammo = [ 4, 9 ];
+		p.props.m_hActiveWeapon <- gun;
+		p.props.m_iAmmo <- { ["004"] = 225, ["009"] = 3 };
+		::HyperDials.NextAt = 0.0;
+		Tick();
+		local s = ::HyperDials.State[p.entindex()];
+		Check("in the second slot", p.props.m_hViewModel1 == s.view);
+		Check("the game's own counters hidden", (p.props["m_Local.m_iHideHUD"] & 8) != 0);
+		Check("health", Read(s, ::HyperDials.Health + 1, 3) == p.GetHealth().tostring());
+		Check("clip", Read(s, ::HyperDials.Ammo + 1, 3) == "45");
+		Check("reserve", Read(s, ::HyperDials.Spare, 3) == "225");
+		Check("no armour, no plate", s.dials[::HyperDials.Suit] == 0);
+	},
+
+	dials_leave_the_scope_to_the_game = function() {
+		local p = MakePlayer(1);
+		p.props.m_iFOV <- 20;
+		Tick();
+		Check("counters back", (NetProps.GetPropInt(p, "m_Local.m_iHideHUD") & 8) == 0);
+		p.props.m_iFOV <- 110;
+		::HyperDials.NextAt = 0.0;
+		Tick();
+		Check("counters gone", (p.props["m_Local.m_iHideHUD"] & 8) != 0);
+	},
+
+	dials_cap_and_blank = function() {
+		local s = { view = Ent("predicted_viewmodel"), dials = {} };
+		::HyperDials.Counter(s, 2, 3, 1234);
+		Check("capped", Read(s, 3, 3) == "999");
+		::HyperDials.Counter(s, 2, 3, 0);
+		Check("zero is a number", s.dials[2] == 1 && Read(s, 3, 3) == "0");
+		::HyperDials.Counter(s, 2, 3, -1);
+		Check("blank", s.dials[2] == 0 && Read(s, 3, 3) == "");
+	},
+
+	dials_skip_bots_and_leavers = function() {
+		local bot = MakePlayer(1), p = MakePlayer(2);
+		bot.bot = true;
+		::HyperDials.NextAt = 0.0;
+		Tick();
+		Check("no bot", !(bot.entindex() in ::HyperDials.State));
+		local id = p.entindex(), view = ::HyperDials.State[id].view;
+		p.valid = false;
+		::HyperDials.NextAt = 0.0;
+		Tick();
+		Check("cleaned up", !view.valid && !(id in ::HyperDials.State));
 	},
 
 	unseen_body_box_stays_unseen = function() {
