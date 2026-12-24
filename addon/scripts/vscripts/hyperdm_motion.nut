@@ -2,7 +2,8 @@
 	Id = "motion",
 	Cvars = { sv_maxspeed = "370", hl2_normspeed = "250", hl2_sprintspeed = "370", hl2_walkspeed = "150", sv_airaccelerate = "30" },
 	EndlessSprint = true,
-	SuitMax = 100.0,
+	// Below 100 the game takes away its own team label, which hyperdm_dials has an icon for.
+	SuitMax = 95.0,
 	Explosives = [ "rpg_missile", "grenade_ar2", "npc_grenade_frag" ],
 	SelfHeal = 0.75,
 	SelfKnock = 380.0,

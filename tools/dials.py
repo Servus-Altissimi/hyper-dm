@@ -28,38 +28,39 @@ DELTA, RAW_SPOT, BY_POSE = 0x4, 0x1, 0x4000
 
 SHEET = (512, 256)
 DIGIT, ICON = (48, 96), 64
-TOP, TALL = 434, 32
-# Plate: which side it hangs on, how far from that side, its width, and its digits as (x in the plate, width, down).
-PLATES = {
-    "health": (-1, 16, 96, [(34 + i * 17, 17, 0) for i in range(3)]),
-    "suit": (-1, 116, 96, [(34 + i * 17, 17, 0) for i in range(3)]),
-    "ammo": (1, 140, 124, [(34 + i * 17, 17, 0) for i in range(3)] + [(88 + i * 10, 10, 7) for i in range(3)]),
-    "alt": (1, 206, 62, [(32 + i * 13, 13, 4) for i in range(2)]),
+TOP = 434
+# Counter: which side it hangs on, how far from that side, and its digits as (x from there, width, down).
+COUNTERS = {
+    "health": (-1, 16, [(34 + i * 17, 17, 0) for i in range(3)]),
+    "suit": (-1, 116, [(34 + i * 17, 17, 0) for i in range(3)]),
+    "ammo": (1, 140, [(34 + i * 17, 17, 0) for i in range(3)] + [(88 + i * 10, 10, 7) for i in range(3)]),
+    "alt": (1, 206, [(32 + i * 13, 13, 4) for i in range(2)]),
 }
-# Where each width of plate is on the sheet.
-PANELS = {96: (0, 160), 124: (192, 160), 62: (256, 96)}
+# In the order of the server's steps, above the health.
+TEAMS, TEAM_TOP = ["combine", "rebels"], 408
 DOT, DOT_SIZE = (480, 0, 32, 32), 14
 GRAIN = 5.0
-# Which mesh turns red.
-HEALTH = 2
-FLAT = '''"UnlitGeneric"
+# Half of a 16:9 screen, where the digits look at the screen behind them, and how much of it one sheet covers.
+USUAL, LOOK = 426.7, 1 / 32
+# How bright the red, green and blue behind may be before the digits' own turns dark, and how sharply it does.
+# So steep that the light of the room, which this shader insists on, makes no difference.
+TURNS, GAIN = (0.25, 0.45, 0.45), 30
+# The first counter, the health, turns red.
+HURT = {"dials_solid": "dials_hurtsolid", "dials_sheet": "dials_hurt"}
+FLAT = '''"%s"
 {
 	"$basetexture" "hyperdm/dials_sheet"
 	"$model" "1"
-	"$translucent" "1"
+	"%s" "1"
 	"$nocull" "1"
 	"$nofog" "1"
 %s}
 '''
-# Changes nothing but the depth, or a gun drawn later would cover the plates.
-HOLD = '''"Modulate"
-{
-	"$basetexture" "vgui/white"
-	"$model" "1"
-	"$writez" "1"
-	"$nocull" "1"
-	"$nofog" "1"
-}
+NEGATIVE = f'''	"$detail" "%s"
+	"$detailscale" "{LOOK}"
+	"$detailblendmode" "1"
+	"$detailblendfactor" "-1"
+	"$color2" "[{GAIN} {GAIN} {GAIN}]"
 '''
 NOISE = '''"Modulate"
 {
@@ -86,22 +87,20 @@ def rgb(color):
 
 
 def sheet():
-    light, dark = rgb(hud.BONE), rgb(hud.PANEL)
+    light = tuple(round(255 * part ** (1 / 2.2)) for part in TURNS)
     page = Image.new("RGBA", SHEET, (*light, 0))
     pen = ImageDraw.Draw(page)
     face = ImageFont.truetype(hud.ROOT / "client/resource/Poppins-700.ttf", 66)
     for i in range(10):
         pen.text((DIGIT[0] * (i + 0.5), DIGIT[1] / 2), str(i), font=face, fill=(*light, 255), anchor="mm")
-    for i, name in enumerate(PLATES):
+    for i, name in enumerate([*COUNTERS, *TEAMS]):
         icon = np.array(logo.draw(ET.parse(hud.ART / f"icon_{name}.svg").getroot(), ICON, ICON))
         icon[..., :3] = light
         page.paste(Image.fromarray(icon), (i * ICON, DIGIT[1]))
     dot = logo.draw(ET.parse(hud.ART / "dot.svg").getroot(), *DOT[2:])
-    page.paste(dot, DOT[:2])
-    for wide, (x, y) in PANELS.items():
-        panel = Image.new("RGBA", (wide * 2, TALL * 2), (*dark, 0))
-        ImageDraw.Draw(panel).rounded_rectangle((1, 1, wide * 2 - 2, TALL * 2 - 2), 10, fill=(*dark, 170))
-        page.paste(panel, (x, y))
+    dot = np.array(dot)
+    dot[..., :3] = light
+    page.paste(Image.fromarray(dot), DOT[:2])
     return np.asarray(page)
 
 
@@ -115,6 +114,12 @@ def quad(x, y, wide, tall, near, cut):
             np.array([[u, v + down], [u, v], [u + across, v], [u + across, v + down]], float) / SHEET)
 
 
+def behind(shape, x, y):
+    """Moves the places by whole sheets, which only the look at the screen notices."""
+    shape[1][:] += np.floor(np.array([0.5 + x / (2 * USUAL), y / 480]) / LOOK)
+    return shape
+
+
 def mesh(material, parts):
     count = len(parts)
     faces = np.concatenate([np.array([[0, 1, 2], [0, 2, 3]]) + 4 * i for i in range(count)])
@@ -123,10 +128,10 @@ def mesh(material, parts):
 
 
 def shapes():
-    """The meshes, and the name of every dial in order. A dial at step 0 shows nothing, a plate shows at 1 and a digit at one more than itself."""
+    """The meshes, and the name of every dial in order. A dial at step 0 shows nothing, an icon shows at 1 and a digit at one more than itself."""
     dials, sides = ["left", "right"], {-1: 1, 1: 2, 0: 0}
     parents = [0, 0]
-    plates, numbers = [], {name: [] for name in PLATES}
+    numbers = {name: [] for name in COUNTERS}
 
     def dial(name, side):
         dials.append(name)
@@ -137,20 +142,26 @@ def shapes():
         shape[0][:, 2] += steps * STEP
         return shape
 
-    for i, (name, (side, away, wide, digits)) in enumerate(PLATES.items()):
+    for i, (name, (side, away, digits)) in enumerate(COUNTERS.items()):
         x = side * (NARROW - away)
-        bone = dial(f"{name}_plate", side)
-        plates.append((raised(quad(x, TOP, wide, TALL, 0, (*PANELS[wide], wide * 2, TALL * 2)), 1), bone))
-        numbers[name].append((raised(quad(x + 8, TOP + 6, 20, 20, 0.01, (i * ICON, DIGIT[1], ICON, ICON)), 1), bone))
+        bone = dial(f"{name}_icon", side)
+        out = x + side * (USUAL - NARROW)
+        icon = quad(x + 8, TOP + 6, 20, 20, 0.01, (i * ICON, DIGIT[1], ICON, ICON))
+        numbers[name].append((raised(behind(icon, out + 18, TOP - 8), 1), bone))
         for k, (right, broad, down) in enumerate(digits):
             bone = dial(f"{name}_{k}", side)
             for n in range(10):
-                numbers[name].append((raised(quad(x + right, TOP + down, broad, broad * 2 - 2, 0.01, (n * DIGIT[0], 0, *DIGIT)), n + 1), bone))
+                strip = quad(x + right, TOP + down, broad, broad * 2 - 2, 0.01, (n * DIGIT[0], 0, *DIGIT))
+                numbers[name].append((raised(behind(strip, out + right + broad / 2, TOP - 8), n + 1), bone))
     middle = -DOT_SIZE / 2
-    numbers["alt"].append((raised(quad(middle, 240 + middle, DOT_SIZE, DOT_SIZE, 0.01, DOT), 1), dial("dot", 0)))
+    numbers["alt"].append((raised(behind(quad(middle, 240 + middle, DOT_SIZE, DOT_SIZE, 0.01, DOT), 0, 228), 1), dial("dot", 0)))
+    left, bone = -NARROW + COUNTERS["health"][1] + 8, dial("team", -1)
+    for i in range(len(TEAMS)):
+        icon = quad(left, TEAM_TOP, 20, 20, 0.01, ((len(COUNTERS) + i) * ICON, DIGIT[1], ICON, ICON))
+        numbers["alt"].append((raised(behind(icon, left - USUAL + NARROW, TEAM_TOP - 8), i + 1), bone))
     wide = 2 * (NARROW + REACH) + 40
     grain = quad(-wide / 2, 0, wide, 480, 0.05, (0, 0, SHEET[0] * wide / 114, SHEET[1] * 480 / 114))
-    meshes = [mesh("dials_hold", plates), mesh("dials_sheet", plates)] + [mesh("dials_sheet", numbers[name]) for name in PLATES] + [mesh("dials_grain", [(grain, 0)])]
+    meshes = [mesh(f"dials_{kind}", numbers[name]) for kind in ("solid", "sheet") for name in COUNTERS] + [mesh("dials_grain", [(grain, 0)])]
     return meshes, dials, parents
 
 
@@ -202,7 +213,7 @@ def animate(mdl, dials):
 def build(pack):
     meshes, dials, parents = shapes()
     bones = [model.Bone("root", -1, np.zeros(3))] + [model.Bone(f"dial_{name}", parent, np.zeros(3)) for name, parent in zip(dials, parents)]
-    rows = [[m.material for m in meshes], ["dials_hurt" if i == HEALTH else m.material for i, m in enumerate(meshes)]]
+    rows = [[m.material for m in meshes], [HURT[m.material] if i % len(COUNTERS) == 0 else m.material for i, m in enumerate(meshes[:-1])] + ["dials_grain"]]
     path = pack / NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     model.write(path.parent, path.name, meshes, model.Box(np.full(3, 2.0), np.array([DEPTH, 0, 0])), bones=bones, skins=rows)
@@ -211,8 +222,12 @@ def build(pack):
     vtf.write(pack / f"{HOME}sheet.vtf", sheet())
     noise = np.random.default_rng(2).normal(127.5, GRAIN, (256, 256)).clip(0, 255).round().astype(np.uint8)
     vtf.write(pack / f"{HOME}grain.vtf", np.repeat(noise[..., None], 3, 2))
-    red = " ".join(f"{b / a:.2f}" for a, b in zip(rgb(hud.BONE), rgb(hud.BLOOD)))
-    for name, text in {"sheet": FLAT % "", "hurt": FLAT % f'\t"$color2" "[{red}]"\n', "hold": HOLD, "grain": NOISE}.items():
+    red = " ".join(f"{b / a:.2f}" for a, b in zip((255 * part ** (1 / 2.2) for part in TURNS), rgb(hud.BLOOD)))
+    red, negative = f'\t"$color2" "[{red}]"\n', NEGATIVE % "_rt_PowerOfTwoFB"
+    # The solid ones come first and hold their place against a gun drawn later, the others smooth the edges.
+    looks = {"solid": FLAT % ("VertexLitGeneric", "$alphatest", negative), "sheet": FLAT % ("VertexLitGeneric", "$translucent", negative),
+             "hurtsolid": FLAT % ("UnlitGeneric", "$alphatest", red), "hurt": FLAT % ("UnlitGeneric", "$translucent", red), "grain": NOISE}
+    for name, text in looks.items():
         (pack / f"{HOME}{name}.vmt").write_text(text)
 
 

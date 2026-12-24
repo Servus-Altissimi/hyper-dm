@@ -25,6 +25,7 @@ const UNDRAWN = 32;
 	Spare = 14,
 	Alt = 17,
 	Dot = 20,
+	Team = 21,
 	// Of a step, in the pose parameter.
 	Step = 25.0 / 255.0,
 
@@ -155,6 +156,7 @@ function HyperDials::Show(p) {
 	Counter(s, Suit, 3, suit > 0 ? suit : -1);
 	Guns(s, p, alive ? NetProps.GetPropEntity(p, "m_hActiveWeapon") : null);
 	Turn(s, Dot, alive ? 1 : 0);
+	Turn(s, Team, !alive || !::HyperDM.Teamplay() ? 0 : p.GetTeam() == HyperTeam.COMBINE ? 1 : 2);
 	Spread(s, p.entindex() in Shape ? Shape[p.entindex()] : Usual);
 	local skin = health <= HurtAt ? 1 : 0;
 	if (skin != s.skin) {
