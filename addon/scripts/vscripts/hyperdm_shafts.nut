@@ -11,8 +11,7 @@
 }
 
 function HyperShafts::Here() {
-	local name = GetMapName(), at = name.find("_");
-	name = at == null ? name : name.slice(at + 1);
+	local name = ::HyperDM.Place();
 	return name in ::HyperWindows ? ::HyperWindows[name] : null;
 }
 

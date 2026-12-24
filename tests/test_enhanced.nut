@@ -726,6 +726,39 @@ Run({
 		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
 	},
 
+	puddles_wet_the_steps = function() {
+		local W = ::HyperWet, p = MakePlayer(1, 0, 0, 2), here = W.Here;
+		W.Here = [ [ Vector(1000, 0, 0), 100, 50, 90 ] ];
+		W.Feet.clear();
+		local step = function(spot) {
+			p.origin = spot;
+			::T.sounds.clear();
+			NetProps.SetPropInt(p, "m_Local.m_nStepside", 1 - NetProps.GetPropInt(p, "m_Local.m_nStepside"));
+			Tick();
+			return ::T.sounds.filter(@(i, s) W.Sounds.find(s.sound) != null);
+		};
+		Tick();
+		Check("dry floor", step(Vector(500, 0, 0)).len() == 0);
+		Check("beside the short side", step(Vector(1080, 0, 0)).len() == 0);
+		local first = step(Vector(1000, 80, 0));
+		Check("in it", first.len() == 1 && first[0].volume == W.Volume);
+		::T.sounds.clear();
+		Tick();
+		Check("silent between steps", ::T.sounds.filter(@(i, s) W.Sounds.find(s.sound) != null).len() == 0);
+		local last = W.Volume, count = 0;
+		while (count < 20) {
+			local heard = step(Vector(500, 0, 0));
+			if (heard.len() == 0)
+				break;
+			Check("quieter", heard[0].volume < last);
+			last = heard[0].volume;
+			count++;
+		}
+		Check("dries", count == W.Dry);
+		Check("a floor above stays dry", step(Vector(1000, 0, 128)).len() == 0);
+		W.Here = here;
+	},
+
 	nothing_hides = function() {
 		::HyperProps.Shown = null;
 		local wall = SpawnEntityFromTable("func_occluder", {}), far = SpawnEntityFromTable("func_lod", {});

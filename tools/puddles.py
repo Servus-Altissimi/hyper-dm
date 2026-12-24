@@ -1,5 +1,9 @@
-"""Puddles on the floors of a map: overlays that mirror the room, seen from where each one lies."""
+"""Puddles on the floors of a map: overlays that mirror the room, seen from where each one lies.
+
+    python3 -m tools.puddles           write where they lie for the script, which makes steps in them sound wet
+"""
 import struct
+from pathlib import Path
 
 import numpy as np
 
@@ -12,6 +16,10 @@ SIDE = 256
 MIRROR = 64
 OVERLAY = np.dtype([("id", "<i4"), ("tex", "<i2"), ("count", "<u2"), ("faces", "<64i4"), ("u", "<2f4"), ("v", "<2f4"), ("corners", "<(4,3)f4"), ("at", "<3f4"), ("up", "<3f4")])
 HOME = "hyperdm/world"
+ROOT = Path(__file__).resolve().parent.parent
+TARGET = ROOT / "addon/scripts/vscripts/hyperdm_puddles.nut"
+# The part of an overlay that is under water.
+WET = 0.65
 MATERIAL = """LightmappedGeneric
 {
 	"$basetexture" "%s/puddle%d"
@@ -144,3 +152,25 @@ def blank(kind):
     mips = MIRROR.bit_length()
     head = struct.pack("<4s3I2HI2H4x3f4xfiBiBBH", b"VTF\0", 7, 2, 80, MIRROR, MIRROR, 0x400C, 1, 0, 0.5, 0.5, 0.5, 1.0, kind, mips, -1, 0, 0, 1)
     return head.ljust(80, b"\0") + bytes(7 * sum(vtf.mip_size(kind, MIRROR >> i, MIRROR >> i) for i in range(mips)))
+
+
+def listed(bsp):
+    """The puddles in a baked map: [(middle, half width, half depth, turn in degrees)]."""
+    tex, data, names = bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
+    rows = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY)
+    rows = [r for r in rows if names[data[tex[r["tex"]]["data"]]["name"]].startswith(f"{HOME}/wet/")]
+    return [(r["at"], *(abs(r["corners"][0, :2]) * WET), np.degrees(np.arctan2(r["corners"][1, 2], r["corners"][0, 2]))) for r in rows]
+
+
+def main():
+    maps = {path.stem[3:]: listed(b.Bsp(path)) for path in sorted((ROOT / "run/maps").glob("dm_*.bsp"))}
+    blocks = []
+    for name, found in maps.items():
+        rows = ",\n".join(f"\t\t[Vector({at[0]:.0f}, {at[1]:.0f}, {at[2]:.0f}), {wide:.0f}, {deep:.0f}, {turn:.0f}]" for at, wide, deep, turn in found)
+        if found:
+            blocks.append(f"\t{name} = [\n{rows}\n\t]")
+    TARGET.write_text("// Written by python3 -m tools.puddles.\n::HyperPuddles <- {\n" + ",\n".join(blocks) + "\n}\n")
+
+
+if __name__ == "__main__":
+    main()

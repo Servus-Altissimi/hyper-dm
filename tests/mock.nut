@@ -38,7 +38,7 @@ function Fire(name, params) {
 	foreach (scope in ::T.callbacks[name])
 		scope["OnGameEvent_" + name](params);
 }
-function EmitSoundEx(t) { ::T.sounds.append({ sound = t.sound_name, ent = t.entity }); }
+function EmitSoundEx(t) { ::T.sounds.append({ sound = t.sound_name, ent = t.entity, volume = "volume" in t ? t.volume : 1.0 }); }
 function PrecacheEntityFromTable(t) {}
 function EmitSoundOnClient(s, p) { ::T.sounds.append({ sound = s, ent = p, client = true }); }
 function SendToServerConsole(c) { ::T.console.append(c); }
