@@ -49,7 +49,6 @@ LAYOUT = {
     "TeamDisplay": {"xpos": 9999},
     "HudSquadStatus": {"xpos": 9999},
     "HudPosture": {"xpos": 9999},
-    "HudDeathNotice": {"LineHeight": 14, "MaxDeathNotices": 5, "TextFont": "HudFeed"},
     "HudWeaponSelection": {"SmallBoxSize": 28, "LargeBoxWide": 104, "LargeBoxTall": 72, "TextYPos": 56, "BoxGap": 4},
 }
 # Pictures under and over the digits, by depth. See art/shaders/hud.h.
@@ -97,7 +96,6 @@ FONTS = {
     "HudNumbersGlow": (27, True, '"blur" "3" "additive" "1"'),
     "HudNumbersSmall": (14, True, ""),
     "HudSelectionText": (8, True, ""),
-    "HudFeed": (12, True, ""),
     "TargetID": (12, True, ""),
     "Trebuchet24": (14, False, ""),
 }
@@ -345,7 +343,11 @@ def scheme(body):
         fonts += block.replace(stock, name, 1).replace(f'"{face}"', f'"{ICON_FACE}"')
     text, count = re.subn(r"(^[ \t]*Fonts[ \t]*\n[ \t]*{[^\n]*\n)", lambda m: m[1] + fonts, text, flags=re.M)
     assert count == 1
-    return register(logo.scheme(text.replace('"GorDIN"', f'"{FACE}"')))
+    text = text.replace('"GorDIN"', f'"{FACE}"')
+    # The kill feed keeps the game's font, as hyperdm_dials.nut puts faces beside its names.
+    text, count = re.subn(rf'("?HudNumbersTimer"?\s*{{[^{{]*{{[^}}]*?)"{FACE}"', r'\1"GorDIN"', text)
+    assert count == 1
+    return register(logo.scheme(text))
 
 
 def ink(name, solid):
