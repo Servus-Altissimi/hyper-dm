@@ -769,8 +769,43 @@ Run({
 		Check("lands once", land.len() == 1 && land[0].volume == S.Land);
 	},
 
+	floors_sound_like_themselves = function() {
+		local S = ::HyperSteps, p = MakePlayer(1, 0, 0, 2), kind = 6;
+		::T.trace <- function(t) {
+			t.hit = true;
+			t.surface_props <- kind;
+		};
+		local heard = function() {
+			::T.sounds.clear();
+			S.Play(p, { left = false, wet = 0 }, 0.2);
+			return ::T.sounds;
+		};
+		local grate = heard();
+		Check("grate over softer boots", grate.len() == 2 && grate[0].sound.find("player/footsteps/metalgrate") == 0 && grate[1].volume == 0.2 * S.Under);
+		kind = 30;
+		local concrete = heard();
+		Check("concrete is boots alone", concrete.len() == 1 && concrete[0].volume == 0.2);
+		delete ::T.trace;
+	},
+
+	shafts_skip_doorways = function() {
+		local at = Vector(0, 0, 70), angles = QAngle(30, 0, 0), wall = false;
+		::T.trace <- function(t) {
+			if (!("hullmin" in t)) {
+				t.hit = true;
+				t.pos = Vector(t.start.x, t.start.y, 0);
+			}
+			else
+				t.hit = wall;
+		};
+		Check("open", ::HyperShafts.Doorway(at, angles));
+		wall = true;
+		Check("a sill", !::HyperShafts.Doorway(at, angles));
+		delete ::T.trace;
+	},
+
 	puddles_wet_the_steps = function() {
-		local W = ::HyperWet, p = MakePlayer(1, 0, 0, 2), here = W.Here, foot = { wet = 0 };
+		local W = ::HyperWet, p = MakePlayer(1, 0, 0, 2), here = W.Here, foot = { wet = 0, left = false };
 		W.Here = [ [ Vector(1000, 0, 0), 100, 50, 90 ] ];
 		local step = function(spot) {
 			p.origin = spot;
@@ -793,6 +828,19 @@ Run({
 		}
 		Check("dries", count == W.Dry);
 		Check("a floor above stays dry", step(Vector(1000, 0, 128)).len() == 0);
+		::T.trace <- function(t) {
+			t.hit = true;
+			t.pos = t.end;
+			t.plane_normal <- Vector(0, 0, 1);
+		};
+		p.vel = Vector(250, 0, 0);
+		local prints = W.Prints.len();
+		step(Vector(1000, 0, 0));
+		Check("no print under water", W.Prints.len() == prints);
+		for (local i = 0; i < 9; i++)
+			step(Vector(500, 0, 0));
+		Check("a print a step until dry", W.Prints.len() == prints + W.Dry);
+		delete ::T.trace;
 		W.Here = here;
 	},
 

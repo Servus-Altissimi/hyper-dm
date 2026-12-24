@@ -1,7 +1,7 @@
 enum HyperKey { ATTACK = 1, FORWARD = 8, BACK = 16, MOVELEFT = 512, MOVERIGHT = 1024, ATTACK2 = 2048, RELOAD = 8192 }
 enum HyperTeam { SPECTATOR = 1, COMBINE = 2, REBELS = 3 }
 enum HyperDmg { BULLET = 2, CLUB = 128, SHOCK = 256 }
-enum HyperMask { BRUSH = 16395, SHOT = 1174421507 }
+enum HyperMask { BRUSH = 16395, SOLID = 33636363, SHOT = 1174421507 }
 
 ::HyperDM <- {
 	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_windows", "hyperdm_shafts", "hyperdm_puddles", "hyperdm_wet", "hyperdm_steps", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",

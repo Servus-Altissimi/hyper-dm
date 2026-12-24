@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import again, ak, corpse, dmx, gluon, hud, kick, matter, outline, portal, shader, skins, tau, vtf, world
+from tools import again, ak, corpse, dmx, footprint, gluon, hud, kick, matter, outline, portal, shader, skins, tau, vtf, world
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "run/mmod/e"
@@ -345,7 +345,7 @@ def needs():
     found |= {p.relative_to(PACK).as_posix() for p in (PACK / "models/hyperdm").glob("*")}
     found |= {p.relative_to(PACK).as_posix() for name in outline.SKINNED for p in (PACK / "models").glob(f"{name}.*")}
     found |= {p.relative_to(PACK).as_posix() for p in (PACK / "sound").rglob("*.wav")}
-    found |= {p.relative_to(PACK).as_posix() for guns in (tau.FOLDER, *gluon.FOLDERS, *ak.FOLDERS, *portal.FOLDERS, skins.FOLDER) for p in (PACK / guns).glob("*")} | {f"materials/sprites/hyperdm_eye.{ext}" for ext in ("vmt", "vtf")}
+    found |= {p.relative_to(PACK).as_posix() for guns in (tau.FOLDER, *gluon.FOLDERS, *ak.FOLDERS, *portal.FOLDERS, skins.FOLDER) for p in (PACK / guns).glob("*")} | {f"{name}.{ext}" for name in ("materials/sprites/hyperdm_eye", footprint.NAME) for ext in ("vmt", "vtf")}
     return sorted(found)
 
 
@@ -378,6 +378,7 @@ def build():
     gibs()
     hums()
     eyes()
+    footprint.build(PACK)
     hud.build(PACK)
     shader.build(PACK)
     quiet()

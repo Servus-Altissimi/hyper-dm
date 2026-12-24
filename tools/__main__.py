@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools import assets as asset_files
-from tools import pack
+from tools import footprint, pack
 from tools.bundle import bundle
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,8 +54,8 @@ def place(custom):
     if pack.PACK.exists():
         shutil.copytree(pack.PACK, fx)
     files = needed(custom)
-    # The relief of walls is shared by the maps, so it stays outside them whatever its size.
-    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf")}
+    # The relief of walls is shared by the maps, so it stays outside them whatever its size. The footprint came after the maps were out.
+    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf") or name.startswith(footprint.NAME)}
     inside = {name: path.read_bytes() for name, path in files.items() if name not in loose}
     maps = {}
     for name in MAPS:

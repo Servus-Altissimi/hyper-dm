@@ -100,9 +100,14 @@ function HyperFx::Shots() {
 		}
 		local clip = gun.Clip1();
 		if (id in Clips && Clips[id].gun == gun && clip < Clips[id].clip)
-			Muzzle(p, Muzzles[cls]);
+			Fired(p, Muzzles[cls]);
 		Clips[id] <- { gun = gun, clip = clip };
 	}
+}
+
+function HyperFx::Fired(p, muzzle) {
+	Muzzle(p, muzzle);
+	::HyperWet.Shot(p);
 }
 
 function HyperFx::Muzzle(p, muzzle) {
