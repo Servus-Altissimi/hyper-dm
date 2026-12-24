@@ -25,7 +25,17 @@ const NO_DRAW = 32;
 	ThrowAt = 0.0,
 	SoftAt = 0.0,
 	Known = {},
-	Shown = null
+	Shown = null,
+
+	// A game that missed the word that the walls are off hears it again this long after its player came, by a blink of this length.
+	TellAfter = 3.0,
+	Blink = 0.1,
+	Told = {},
+	TellAt = null,
+	BlinkAt = null,
+
+	// How far around a player a report looks.
+	ReportRange = 700.0
 }
 
 function HyperProps::Junk(prop) {
@@ -38,11 +48,62 @@ function HyperProps::Junk(prop) {
 // Old maps save work by hiding props behind walls and pieces of map far away, both in plain sight.
 function HyperProps::Show() {
 	Shown = SpawnEntityFromTable("info_target", { targetname = "hyperdm_shown" });
+	Walls("Deactivate");
 	local e = null;
-	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
-		e.AcceptInput("Deactivate", "", null, null);
 	while ((e = Entities.FindByClassname(e, "func_lod")) != null)
 		NetProps.SetPropFloat(e, "m_fDisappearDist", Always);
+}
+
+function HyperProps::Walls(input) {
+	local e = null;
+	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
+		e.AcceptInput(input, "", null, null);
+}
+
+function HyperProps::OnGameEvent_player_spawn(params) {
+	local p = ::HyperDM.FromUserid(params.userid);
+	if (p == null || IsPlayerABot(p) || p.entindex() in Told)
+		return;
+	Told[p.entindex()] <- true;
+	TellAt = Time() + TellAfter;
+}
+
+function HyperProps::OnGameEvent_player_disconnect(params) {
+	local p = ::HyperDM.FromUserid(params.userid);
+	if (p != null && p.entindex() in Told)
+		delete Told[p.entindex()];
+}
+
+function HyperProps::Retell(now) {
+	if (BlinkAt != null && now >= BlinkAt) {
+		BlinkAt = null;
+		Walls("Deactivate");
+	}
+	if (TellAt != null && now >= TellAt) {
+		TellAt = null;
+		BlinkAt = now + Blink;
+		Walls("Activate");
+	}
+}
+
+// Writes to the server log what stands around a player who sees something missing.
+function HyperProps::Report(p) {
+	local eye = p.EyePosition(), a = p.EyeAngles(), on = 0, e = null;
+	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
+		on += NetProps.GetPropInt(e, "m_bActive");
+	local held = ::HyperPortal.Burden(p);
+	::HyperDM.Log("bug: " + GetMapName() + " eye " + eye.x + " " + eye.y + " " + eye.z + " angles " + a.x + " " + a.y + " walls on " + on
+	              + " holds " + (held == null ? "nothing" : held.entindex().tostring()));
+	while ((e = Entities.FindInSphere(e, eye, ReportRange)) != null) {
+		if (e.GetClassname().find("prop_physics") != 0)
+			continue;
+		local way = e.GetCenter() - eye;
+		local body = ::HyperCorpse.Entry(e);
+		::HyperDM.Log("bug: " + e.entindex() + " " + e.GetClassname() + " " + e.GetModelName() + " gap " + way.Length().tointeger() + " ahead "
+		              + way.Dot(a.Forward()).tointeger() + " seen " + TraceLine(eye, e.GetCenter(), e) + " effects " + NetProps.GetPropInt(e, "m_fEffects")
+		              + " mode " + NetProps.GetPropInt(e, "m_nRenderMode") + " group " + e.GetCollisionGroup() + " awake " + NetProps.GetPropInt(e, "m_bAwake")
+		              + (body == null ? "" : " body, ragdoll " + (body.ragdoll != null)));
+	}
 }
 
 function HyperProps::Meet(prop) {
@@ -125,6 +186,7 @@ function HyperProps::Throw(p, target) {
 function HyperProps::Tick(now) {
 	if (Shown == null || !Shown.IsValid())
 		Show();
+	Retell(now);
 	if (now >= SoftAt) {
 		SoftAt = now + SoftEvery;
 		Soften();

@@ -36,7 +36,8 @@
 		[ "!model list", "player models" ],
 		[ "!rtv", "change map" ],
 		[ "!votekick name", "kick a player" ],
-		[ "!tau !gluon !matter !portal !ak", "draw a gun" ]
+		[ "!tau !gluon !matter !portal !ak", "draw a gun" ],
+		[ "!bug", "report something unseen" ]
 	],
 	Sides = { combine = HyperTeam.COMBINE, resistance = HyperTeam.REBELS, rebels = HyperTeam.REBELS, spectate = HyperTeam.SPECTATOR, spec = HyperTeam.SPECTATOR },
 	SideNames = { [HyperTeam.SPECTATOR] = "the spectators", [HyperTeam.COMBINE] = "the Combine", [HyperTeam.REBELS] = "the Resistance" },
@@ -145,6 +146,10 @@ function HyperChat::Command(p, text) {
 		RockTheVote(p);
 	else if (cmd == "votekick")
 		VoteKick(p, words);
+	else if (cmd == "bug") {
+		::HyperProps.Report(p);
+		Tell(p, "Noted, thanks.");
+	}
 	else if (cmd in ::HyperDraw.Guns) {
 		if (p.IsAlive())
 			::HyperDraw.Ask(p, cmd);
