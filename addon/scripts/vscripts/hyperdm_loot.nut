@@ -18,7 +18,7 @@ const NEVER = 1000000.0;
 		weapon_pistol = { every = 10.0, item = "item_ammo_pistol" },
 		weapon_smg1 = { every = 15.0, item = "item_ammo_smg1" },
 		weapon_ar2 = { every = 15.0, item = "item_ammo_ar2" },
-		basehlcombatweapon = { every = 15.0, item = "item_ammo_ar2" },
+		weapon_cubemap = { every = 15.0, item = "item_ammo_ar2" },
 		weapon_shotgun = { every = 20.0, item = "item_box_buckshot" },
 		weapon_357 = { every = 25.0, item = "item_ammo_357" },
 		weapon_crossbow = { every = 30.0, item = "item_ammo_crossbow" },
@@ -30,7 +30,7 @@ const NEVER = 1000000.0;
 	// Things that fall this far below the lowest spawn point have left the map, and go back to where they last lay.
 	Below = 2000.0,
 	RescueEvery = 1.0,
-	Loose = [ "weapon_*", "basehlcombatweapon", "item_*", "prop_physics*" ],
+	Loose = [ "weapon_*", "item_*", "prop_physics*" ],
 	Still = 20.0,
 
 	HealEvery = 2.0,
@@ -56,7 +56,7 @@ const NEVER = 1000000.0;
 function HyperLoot::Weapons(p) {
 	local list = [];
 	for (local w = p.FirstMoveChild(); w != null; w = w.NextMovePeer())
-		if (w.GetClassname().find("weapon_") == 0 || w.GetClassname() == "basehlcombatweapon")
+		if (w.GetClassname().find("weapon_") == 0)
 			list.append(w);
 	return list;
 }
@@ -77,7 +77,7 @@ function HyperLoot::Once(ent) {
 
 // What the map holds is all there is: nothing on it comes back once it is taken or broken.
 function HyperLoot::Settle() {
-	foreach (cls in [ "weapon_*", "basehlcombatweapon", "item_*" ]) {
+	foreach (cls in [ "weapon_*", "item_*" ]) {
 		local ent = null;
 		while ((ent = Entities.FindByClassname(ent, cls)) != null)
 			if (Chargers.find(ent.GetClassname()) == null)
@@ -152,13 +152,7 @@ function HyperLoot::OnGameEvent_player_disconnect(params) {
 }
 
 function HyperLoot::Keeps(gun) {
-	local cls = gun.GetClassname();
-	if (Tools.find(cls) != null)
-		return false;
-	foreach (kind in ::HyperPrize.Kinds)
-		if (kind.weapon == cls)
-			return false;
-	return true;
+	return Tools.find(gun.GetClassname()) == null && !::HyperPrize.Is(gun);
 }
 
 function HyperLoot::Shed(p, hand) {

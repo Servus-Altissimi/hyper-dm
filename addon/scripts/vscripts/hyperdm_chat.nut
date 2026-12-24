@@ -9,7 +9,7 @@
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
 	// As in hyperdm_mapcycle.txt. Players see the place, without hyper_ and the version.
-	Maps = [ "hyper_lockdown2", "hyper_overwatch2", "hyper_powerhouse2", "hyper_resistance2", "hyper_runoff2", "hyper_steamlab2", "hyper_underpass2" ],
+	Maps = [ "hyper_lockdown3", "hyper_overwatch3", "hyper_powerhouse3", "hyper_resistance3", "hyper_runoff3", "hyper_steamlab3", "hyper_underpass3" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,
@@ -154,7 +154,7 @@ function HyperChat::Command(p, text) {
 		::HyperProps.Report(p);
 		Tell(p, "Noted, thanks.");
 	}
-	else if (cmd in ::HyperDraw.Guns) {
+	else if (::HyperDraw.Guns.find(cmd) != null) {
 		if (p.IsAlive())
 			::HyperDraw.Ask(p, cmd);
 	}

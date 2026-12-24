@@ -1,38 +1,38 @@
-// GLUON GUN
+// AK47 of the Half-Life 2 beta, and in the hands of its carrier the great gun of the match
 
 WeaponData
 {
-	"printname"			"GLUON GUN"
-	"viewmodel"			"models/hyperdm/v_gluon.mdl"
-	"playermodel"		"models/hyperdm/w_gluon.mdl"
-	"anim_prefix"		"physgun"
-	"bucket"			"3"
+	"printname"			"AK47"
+	"viewmodel"			"models/hyperdm/v_ak.mdl"
+	"playermodel"		"models/hyperdm/w_ak.mdl"
+	"anim_prefix"		"ar2"
+	"bucket"			"2"
 	"bucket_position"	"3"
 
-	"clip_size"			"100"
-	"default_clip"		"100"
-	"primary_ammo"		"357"
+	"clip_size"			"30"
+	"default_clip"		"30"
+	"primary_ammo"		"AR2"
 	"secondary_ammo"	"None"
 
-	"weight"			"20"
-	"item_flags"		"7"
+	"weight"			"6"
+	"item_flags"		"0"
 
 	TextureData
 	{
 		"weapon"
 		{
 			"font"		"HyperIcons"
-			"character"	"b"
+			"character"	"e"
 		}
 		"weapon_s"
 		{
 			"font"		"HyperIconsSelected"
-			"character"	"b"
+			"character"	"e"
 		}
 		"weapon_small"
 		{
 			"font"		"HyperIconsSmall"
-			"character"	"b"
+			"character"	"e"
 		}
 		"ammo"
 		{

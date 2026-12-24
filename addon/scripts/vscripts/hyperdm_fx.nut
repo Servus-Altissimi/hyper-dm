@@ -19,7 +19,7 @@ const FX_SHADEIN = 64;
 		weapon_pistol = { effect = "hl2mmod_muzzleflash_npc_pistol", light = "255 190 110", radius = 220 },
 		weapon_357 = { effect = "hl2mmod_muzzleflash_npc_shotgun", light = "255 190 110", radius = 300 },
 		weapon_smg1 = { effect = "hl2mmod_muzzleflash_npc_smg1", light = "255 190 110", radius = 240 },
-		basehlcombatweapon = { effect = "hl2mmod_muzzleflash_npc_smg1", light = "255 190 110", radius = 260 },
+		weapon_cubemap = { effect = "hl2mmod_muzzleflash_npc_smg1", light = "255 190 110", radius = 260 },
 		weapon_shotgun = { effect = "hl2mmod_muzzleflash_npc_shotgun", light = "255 180 100", radius = 320 },
 		weapon_ar2 = { effect = "hl2mmod_muzzleflash_npc_ar2", light = "255 215 120", radius = 260 }
 	},

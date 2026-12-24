@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools import assets as asset_files
-from tools import dials, footprint, order, pack, rain, rays
+from tools import dials, footprint, order, pack, rain, rays, sign, slot
 from tools.bundle import bundle
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,9 +57,10 @@ def place(custom):
         for name in order.stock():
             (fx / name).unlink(missing_ok=True)
     files = needed(custom)
-    # The relief of walls is shared by the maps, so it stays outside them whatever its size. The footprint, the beams and the dials came after the maps were out.
-    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf") or name.startswith((footprint.NAME, rays.NAME, dials.NAME, dials.HOME))}
+    # The relief of walls is shared by the maps, so it stays outside them whatever its size. The footprint, the beams, the dials and the sign came after the maps were out.
+    loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf") or name.startswith((footprint.NAME, rays.NAME, dials.NAME, dials.HOME, sign.NAME, sign.HOME))}
     inside = {name: path.read_bytes() for name, path in files.items() if name not in loose}
+    inside |= slot.files()
     maps = {}
     for name in MAPS:
         spot = name.removeprefix("hyper_").rstrip("0123456789")

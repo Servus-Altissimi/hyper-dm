@@ -112,8 +112,7 @@ ICONS = {"a": ("gun_tau", (1480, 160, 720)), "b": ("gun_gluon", (1480, 160, 720)
 # The styles of a line drawing, turned into its silhouette with the lines cut out.
 SOLID = ".part { fill: #000; stroke-width: 6 } .line { stroke: #fff; stroke-width: 9 } .rod { stroke-width: 20 } .core { stroke: none }"
 # What the game calls the weapon behind a kill.
-KILLS = {"annabelle": "A", "cubemap": "B", "basehlcombatweapon": "C"}
-GREAT = [f"weapon_{name}" for name in ("annabelle", "cubemap", "hl2mp_base", "bugbait")]
+KILLS = {"cubemap": "C"}
 
 # Where a hit came from: the arc drawn in art/hud/arcs.svg, and how to mirror it.
 ARCS = {"front": ("front", 1, 1), "frontright": ("frontright", 1, 1), "right": ("right", 1, 1), "backright": ("frontright", 1, -1), "back": ("front", 1, -1),
@@ -445,9 +444,6 @@ def build(pack):
     shape = logo.picture(pack / "materials/vgui/hyperdm")
     for ours in (ROOT / "addon/scripts").glob("*.txt"):
         body = ours.read_text()
-        if ours.stem in GREAT:
-            # Without a clip of its own the counter shows the charge alone, and no spare magnum rounds beside it.
-            body = body.replace('"clip_size"			"100"', '"clip_size"			"-1"')
         write(pack, f"scripts/{ours.name}", crosshair(body))
     weapon = re.compile(r"scripts/weapon_\w+\.txt").fullmatch
     for name, body in vpk.read(STOCK, lambda name: name in FILES or weapon(name)):

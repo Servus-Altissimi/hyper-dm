@@ -2,10 +2,10 @@ const AK_HEAD = 1;
 const AK_ACTIVE = 2;
 
 // The AK47 of the Half-Life 2 beta, an ordinary gun from the canister. The game holds, reloads and drops it by itself; its shots are made here, since the class
-// it borrows would spray them over fifteen degrees.
+// it borrows has none. The great guns borrow the same one, see hyperdm_prize.nut.
 ::HyperAk <- {
 	Id = "ak",
-	Weapon = "basehlcombatweapon",
+	Weapon = "weapon_cubemap",
 	Every = 0.08,
 	Damage = 34.0,
 	// Kills through a full suit.
@@ -176,16 +176,20 @@ function HyperAk::Clear(hand) {
 			ent.Kill();
 }
 
+function HyperAk::Swap(p, held, gun) {
+	NetProps.SetPropEntity(p, "m_hActiveWeapon", gun);
+	::HyperPrize.PutAway(p, held);
+	NetProps.SetPropInt(gun, "m_fEffects", NetProps.GetPropInt(gun, "m_fEffects") & ~PRIZE_NODRAW);
+	NetProps.SetPropInt(gun, "m_iState", AK_ACTIVE);
+}
+
 function HyperAk::Draw(p, held) {
 	// The claws of a gravity gun keep glowing when it is put away like this.
 	if (held.GetClassname() == ::HyperGrav.Weapon)
 		return;
 	foreach (w in ::HyperLoot.Weapons(p))
 		if (w.GetClassname() == Weapon && w.Clip1() > 0) {
-			NetProps.SetPropEntity(p, "m_hActiveWeapon", w);
-			::HyperPrize.PutAway(p, held);
-			NetProps.SetPropInt(w, "m_fEffects", NetProps.GetPropInt(w, "m_fEffects") & ~PRIZE_NODRAW);
-			NetProps.SetPropInt(w, "m_iState", AK_ACTIVE);
+			Swap(p, held, w);
 			return;
 		}
 }
@@ -196,7 +200,7 @@ function HyperAk::Tick(now) {
 		DrawAt = now + DrawEvery;
 	foreach (p in ::HyperDM.Players()) {
 		local gun = ::HyperDM.Playing(p) ? NetProps.GetPropEntity(p, "m_hActiveWeapon") : null;
-		if (gun != null && gun.GetClassname() == Weapon)
+		if (gun != null && gun.GetClassname() == Weapon && !::HyperPrize.Is(gun))
 			Hold(p, gun, now);
 		else {
 			Forget(p);

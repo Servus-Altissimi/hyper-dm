@@ -29,7 +29,7 @@ const SURF_ANYSKY = 6;
 	Linger = 60.0,
 	MaxFloors = 40,
 	Room = 64.0,
-	Contents = [ "weapon_rpg", "weapon_crossbow", "weapon_ar2", "basehlcombatweapon", "weapon_shotgun", "weapon_357", "item_healthkit", "item_battery" ],
+	Contents = [ "weapon_rpg", "weapon_crossbow", "weapon_ar2", "weapon_cubemap", "weapon_shotgun", "weapon_357", "item_healthkit", "item_battery" ],
 	Scatter = 260.0,
 
 	Phase = "wait",

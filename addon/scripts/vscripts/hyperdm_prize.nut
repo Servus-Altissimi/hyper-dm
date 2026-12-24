@@ -1,17 +1,20 @@
 const PRIZE_NODRAW = 32;
 const PRIZE_CARRIED = 1;
+const PRIZE_NAME = "hyperdm_great";
 const PRIZE_DUCKING = 2;
 
 // The one great gun of a match: the tau cannon, the gluon gun, the materializer or the portal gun. The first canister brings it, whoever carries it is marked for everyone,
 // and it stays where they die.
 ::HyperPrize <- {
 	Id = "prize",
-	// Guns the game has left over; their files in scripts give them their look and icons. Bots leave the builders alone.
+	// The one gun the game has left over that is in every player's weapon menu. It is the AK (hyperdm_ak.nut), and in the hands of the carrier the great gun.
+	Weapon = "weapon_cubemap",
+	// Bots leave the builders alone.
 	Kinds = {
-		tau = { feature = "HyperTau", weapon = "weapon_annabelle", model = "models/hyperdm/w_tau2.mdl", view = "models/hyperdm/v_tau2.mdl", skin = "GoldSkin", scale = 1.6, pose = "_shotgun" },
-		gluon = { feature = "HyperGluon", weapon = "weapon_cubemap", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "VioletSkin", scale = 1.2, pose = "_gravgun" },
-		matter = { feature = "HyperMatter", weapon = "weapon_hl2mp_base", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun", builder = true },
-		portal = { feature = "HyperPortal", weapon = "weapon_bugbait", model = "models/hyperdm/w_portal.mdl", view = "models/hyperdm/v_portal.mdl", skin = "WhiteSkin", scale = 1.6, pose = "_gravgun", builder = true }
+		tau = { feature = "HyperTau", model = "models/hyperdm/w_tau2.mdl", view = "models/hyperdm/v_tau2.mdl", skin = "GoldSkin", scale = 1.6, pose = "_shotgun" },
+		gluon = { feature = "HyperGluon", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "VioletSkin", scale = 1.2, pose = "_gravgun" },
+		matter = { feature = "HyperMatter", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun", builder = true },
+		portal = { feature = "HyperPortal", model = "models/hyperdm/w_portal.mdl", view = "models/hyperdm/v_portal.mdl", skin = "WhiteSkin", scale = 1.6, pose = "_gravgun", builder = true }
 	},
 	Height = 44.0,
 	Reach = 60.0,
@@ -39,6 +42,7 @@ const PRIZE_DUCKING = 2;
 	Ground = null,
 	Gun = null,
 	ArmAt = 0.0,
+	Handed = false,
 	Look = { at = 0.0, seen = false, since = null },
 	Posed = { name = "", at = 0.0 },
 	// What a bot had to give up for the great gun, to drop when it loses it.
@@ -120,6 +124,7 @@ function HyperPrize::Take(p) {
 	Ground = p.GetOrigin();
 	Gun = null;
 	ArmAt = 0.0;
+	Handed = false;
 	::HyperClarity.Wanted = p;
 	::HyperClarity.WantedSkin = ::HyperClarity[Kinds[Kind].skin];
 	::HyperDM.Heal(p, 100 - p.GetHealth());
@@ -142,7 +147,21 @@ function HyperPrize::Leave(floor) {
 }
 
 function HyperPrize::Is(weapon) {
-	return weapon != null && weapon == Gun;
+	return weapon != null && (weapon == Gun || weapon.GetName() == PRIZE_NAME);
+}
+
+function HyperPrize::Claim(p, gun) {
+	Gun = gun;
+	gun.KeyValueFromString("targetname", PRIZE_NAME);
+	// Its charge is all it has, so there is nothing to reload.
+	NetProps.SetPropInt(gun, "m_iPrimaryAmmoType", -1);
+	if (Handed)
+		return;
+	// It was their AK, which they lose together with the great gun.
+	Taken.append(Weapon);
+	local held = NetProps.GetPropEntity(p, "m_hActiveWeapon");
+	if (held != null && held != gun && held.GetClassname() != ::HyperGrav.Weapon)
+		::HyperAk.Swap(p, held, gun);
 }
 
 // The game draws a new gun at once for a player with empty hands. Clients refuse a "use" sent by the server.
@@ -164,10 +183,10 @@ function HyperPrize::PutAway(p, held) {
 }
 
 function HyperPrize::Arm(p, now) {
-	local cls = Kinds[Kind].weapon;
+	local cls = Weapon;
 	foreach (w in ::HyperLoot.Weapons(p))
 		if (w.GetClassname() == cls) {
-			Gun = w;
+			Claim(p, w);
 			return;
 		}
 	if (now < ArmAt)
@@ -176,9 +195,20 @@ function HyperPrize::Arm(p, now) {
 	// One the game refused to hand over last time lies at their feet.
 	local loose = null;
 	while ((loose = Entities.FindByClassname(loose, cls)) != null)
-		if (loose.GetOwner() == null)
+		if (Handed && loose.GetOwner() == null && (loose.GetOrigin() - p.GetOrigin()).Length() < Beside)
 			loose.Kill();
+	Handed = true;
 	Hand(p, cls);
+}
+
+// The game puts the leftover gun's own model in hand at every draw.
+function HyperPrize::Wear(p) {
+	local kind = Kinds[Kind], view = NetProps.GetPropEntityArray(p, "m_hViewModel", 0);
+	if (view == null || view.GetModelName() == kind.view)
+		return;
+	view.SetModel(kind.view);
+	NetProps.SetPropInt(Gun, "m_iWorldModelIndex", PrecacheModel(kind.model));
+	::HyperTau.Animate(p, "draw");
 }
 
 // Gives a gun and puts it in their hands.
@@ -279,9 +309,11 @@ function HyperPrize::Carry(p, now) {
 		if (Gun == null)
 			return;
 	}
-	if (NetProps.GetPropEntity(p, "m_hActiveWeapon") == Gun)
+	if (NetProps.GetPropEntity(p, "m_hActiveWeapon") == Gun) {
+		Wear(p);
 		// Bots move after every entity has had its turn, and the event queue comes last.
 		EntFireByHandle(p, "RunScriptCode", "::HyperPrize.Pose()", 0.0, null, null);
+	}
 	// The gun itself never fires; its feature does.
 	NetProps.SetPropFloat(Gun, "m_flNextPrimaryAttack", now + 0.3);
 	NetProps.SetPropFloat(Gun, "m_flNextSecondaryAttack", now + 0.3);

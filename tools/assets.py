@@ -83,8 +83,7 @@ def downloads():
         base = ADDON / folder
         if base.exists():
             files += sorted(p.relative_to(ADDON).as_posix() for p in base.rglob("*") if p.is_file())
-    # Without these a stock client does not know the slots of the new guns.
-    return files + sorted(p.relative_to(ADDON).as_posix() for p in (ADDON / "scripts").glob("*.txt"))
+    return files
 
 
 def res(files):
