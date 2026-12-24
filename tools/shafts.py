@@ -15,6 +15,12 @@ TARGET = light.ROOT / "addon/scripts/vscripts/hyperdm_windows.nut"
 STEP = 8
 CELL = 128
 REACH = 1000
+# The openings whose light looked right in the game, seen by eye. The search also finds gaps between beams and other places in the open.
+GOOD = {
+    "lockdown": [(-2712, 1663, 165), (-2712, 2431, 165), (-2712, 2751, 165)],
+    "powerhouse": [(558, 292, 253), (555, -148, 246), (556, -511, 224), (555, 3, 251), (557, 443, 243), (1101, -926, 264), (1099, -785, 266)],
+    "steamlab": [(-1587, 1719, 1264), (-1588, 1912, 1303), (-1586, 2039, 1244)],
+}
 # Cells of the grid that a patch of sun has at least and at most.
 SMALL, LARGE = 20, 6000
 # How far the edge of an opening may be off a plane, and the space between two openings.
@@ -175,15 +181,14 @@ def place(found, towards):
 
 def main():
     lines = []
-    for name, look in light.LOOKS.items():
+    for name, good in GOOD.items():
+        look = light.LOOKS[name]
         bsp = b.Bsp(light.GAME / f"hl2mp/maps/dm_{name}.bsp")
         world = scene.Scene(bsp, game.Files(light.CLIENT, bsp.pak()), look.glow)
         towards = lights.aim({"pitch": look.aim[0], "angles": f"0 {look.aim[1]} 0"})
         found = openings(bsp, world, towards)
-        shafts = place(found, towards)
-        print(f"{name}: {len(found)} openings, {len(shafts)} shafts", flush=True)
-        if not shafts:
-            continue
+        shafts = place([one for one in found if any(np.linalg.norm(one[0] - at) < 4 for at in good)], towards)
+        print(f"{name}: {len(found)} openings, {len(shafts)} of {len(good)} good ones", flush=True)
         up = -towards
         angles = f"QAngle({np.degrees(np.arccos(up[2])):.1f}, {np.degrees(np.arctan2(up[1], up[0])):.1f}, 0)"
         rows = ",\n".join(f"\t\t\t[\"{model}\", {scale:.2f}, Vector({at[0]:.0f}, {at[1]:.0f}, {at[2]:.0f})]" for model, scale, at in shafts)
