@@ -12,13 +12,12 @@
 	Sill = 130.0,
 
 	Dust = "particle/sparkles.vmt",
-	DustColor = "255 235 205",
-	DustAlpha = 170,
-	DustSize = 0.8,
-	DustRate = 5,
+	DustAlpha = 70,
+	DustSize = 0.14,
+	DustRate = 7,
 	// Units a second, and how far a speck falls before it is gone.
-	DustSpeed = 4,
-	DustFall = 44,
+	DustSpeed = 2.5,
+	DustFall = 30,
 
 	First = null
 }
@@ -54,11 +53,11 @@ function HyperShafts::Doorway(at, angles) {
 }
 
 // Specks that sink slowly through the middle of a shaft.
-function HyperShafts::Motes(place, angles) {
+function HyperShafts::Motes(place, angles, color) {
 	local size = split(place[0], "x"), wide = size[0].tofloat() * place[1], long = size[1].tofloat() * place[1];
 	SpawnEntityFromTable("env_smokestack", { origin = place[2] - angles.Up() * (long * 0.45) + Vector(0, 0, DustFall * 0.5), angles = QAngle(180, 0, 0), InitialState = 1, SmokeMaterial = Dust,
-	                                         BaseSpread = wide * 0.5, SpreadSpeed = 3, Speed = DustSpeed, StartSize = DustSize, EndSize = DustSize, Rate = DustRate, JetLength = DustFall,
-	                                         Twist = 2, rendercolor = DustColor, renderamt = DustAlpha });
+	                                         BaseSpread = wide * 0.35, SpreadSpeed = 1, Speed = DustSpeed, StartSize = DustSize, EndSize = DustSize, Rate = DustRate, JetLength = DustFall,
+	                                         Twist = 1, rendercolor = color[0] + " " + color[1] + " " + color[2], renderamt = DustAlpha });
 }
 
 function HyperShafts::Place(here) {
@@ -68,7 +67,7 @@ function HyperShafts::Place(here) {
 	foreach (place in here.places) {
 		if (Doorway(place[2], here.angles))
 			continue;
-		Motes(place, here.angles);
+		Motes(place, here.angles, here.color);
 		local shaft = SpawnEntityFromTable("prop_dynamic", { model = Path + place[0] + ".mdl", modelscale = place[1], origin = place[2], angles = here.angles, rendercolor = color,
 		                                                     solid = 0, disableshadows = 1, fademindist = FadeFrom, fademaxdist = FadeTo });
 		if (First == null || !First.IsValid())
