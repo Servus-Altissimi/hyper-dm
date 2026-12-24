@@ -868,6 +868,24 @@ Run({
 		Check("one for every window, once", count == ::HyperWindows.steamlab.places.len());
 	},
 
+	rain_on_overwatch_only = function() {
+		local map = ::GetMapName, clouds = function() {
+			local count = 0;
+			foreach (e in ::T.ents)
+				if (e.valid && e.cls == "func_precipitation")
+					count++;
+			return count;
+		};
+		::HyperRain.Cloud = null;
+		::HyperRain.Tick(0.0);
+		Check("dry elsewhere", clouds() == 0);
+		::GetMapName <- function() { return "hyper2_overwatch"; };
+		::HyperRain.Tick(0.0);
+		::HyperRain.Tick(1.0);
+		::GetMapName <- map;
+		Check("poured once", clouds() == ::HyperRain.Layers);
+	},
+
 	shafts_skip_other_maps = function() {
 		local map = ::GetMapName;
 		::GetMapName <- function() { return "dm_other"; };
