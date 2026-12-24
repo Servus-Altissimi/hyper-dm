@@ -726,6 +726,21 @@ Run({
 		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
 	},
 
+	kills_give_shield = function() {
+		local a = MakePlayer(1, 0, 0, 2), mate = MakePlayer(2, 0, 0, 2), foe = MakePlayer(3, 0, 0, 3);
+		::T.cvars.mp_teamplay <- true;
+		local shield = @() NetProps.GetPropInt(a, "m_ArmorValue");
+		Fire("player_death", { userid = 3, attacker = 1 });
+		Check("kill", shield() == 25);
+		Fire("player_death", { userid = 2, attacker = 1 });
+		Fire("player_death", { userid = 1, attacker = 1 });
+		Fire("player_death", { userid = 3, attacker = 0 });
+		Check("no team kill, suicide or fall", shield() == 25);
+		NetProps.SetPropInt(a, "m_ArmorValue", 90);
+		Fire("player_death", { userid = 3, attacker = 1 });
+		Check("full at 100", shield() == 100);
+	},
+
 	steps_follow_the_gait = function() {
 		local S = ::HyperSteps, p = MakePlayer(1, 0, 0, 2), floor = MakePlayer(2, 0, 0, 2);
 		S.Feet.clear();

@@ -1,6 +1,8 @@
 ::HyperBalance <- {
 	Id = "balance",
 	StickBonus = 10.0,
+	// Shield for a kill.
+	KillShield = 25,
 	RocketSpeed = 900.0,
 	RocketAim = 8192.0,
 	RocketEvery = 0.7,
@@ -90,6 +92,12 @@ function HyperBalance::OnScriptHook_OnTakeDamage(params) {
 	local gun = NetProps.GetPropEntity(by, "m_hActiveWeapon");
 	if (gun != null && gun.GetClassname() == "weapon_stunstick")
 		params.damage += StickBonus;
+}
+
+function HyperBalance::OnGameEvent_player_death(params) {
+	local victim = ::HyperDM.FromUserid(params.userid), killer = ("attacker" in params) ? ::HyperDM.FromUserid(params.attacker) : null;
+	if (victim != null && killer != null && killer != victim && !::HyperDM.Mate(killer, victim))
+		::HyperDM.Shield(killer, KillShield);
 }
 
 ::HyperDM.Register(HyperBalance);

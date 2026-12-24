@@ -146,6 +146,15 @@ function HyperDM::Heal(p, amount) {
 	Health[p.entindex()] <- health;
 }
 
+// More shield, up to what the suit holds.
+function HyperDM::Shield(p, amount) {
+	if (p == null || !p.IsValid() || !p.IsAlive())
+		return;
+	local shield = NetProps.GetPropInt(p, "m_ArmorValue");
+	if (shield < 100)
+		NetProps.SetPropInt(p, "m_ArmorValue", shield + amount > 100 ? 100 : shield + amount);
+}
+
 function HyperDM::Text(p, channel, message, hold, x = null, y = null, color = null) {
 	if (p == null || !p.IsValid() || IsPlayerABot(p))
 		return;

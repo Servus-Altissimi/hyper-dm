@@ -580,6 +580,18 @@ Run({
 		Check("next one takes it", P.Holder == b);
 	},
 
+	prize_fills_health_and_shield = function() {
+		local P = ::HyperPrize, p = MakePlayer(1, 0, 0, 2), strong = MakePlayer(2, 900, 0, 3);
+		p.SetHealth(15);
+		NetProps.SetPropInt(p, "m_ArmorValue", 30);
+		P.Kind = "tau";
+		P.Take(p);
+		Check("filled", p.GetHealth() == 100 && NetProps.GetPropInt(p, "m_ArmorValue") == 100);
+		strong.SetHealth(130);
+		P.Take(strong);
+		Check("never less", strong.GetHealth() == 130);
+	},
+
 	prize_goes_back_when_ignored = function() {
 		local P = ::HyperPrize;
 		MakePlayer(1, 5000, 0, 2);

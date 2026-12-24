@@ -120,6 +120,8 @@ function HyperPrize::Take(p) {
 	ArmAt = 0.0;
 	::HyperClarity.Wanted = p;
 	::HyperClarity.WantedSkin = ::HyperClarity[Kinds[Kind].skin];
+	::HyperDM.Heal(p, 100 - p.GetHealth());
+	::HyperDM.Shield(p, 100);
 	Feature().Take(p);
 }
 
