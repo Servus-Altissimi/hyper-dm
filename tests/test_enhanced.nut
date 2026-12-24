@@ -9,7 +9,8 @@ local D = getconsttable().HyperDmg;
 	::HyperSkins.Worn.clear();
 	::HyperDials.State.clear();
 	::HyperDials.Shape.clear();
-	::HyperDials.Feed.clear();
+	::HyperDM.Blamed.clear();
+	::HyperDM.BlamedAt = -1.0;
 	::HyperDials.NextAt = 0.0;
 	::HyperDM.Texts.clear();
 	::HyperDM.Health.clear();
@@ -1007,28 +1008,13 @@ Run({
 		Check("blank", Read(s, 2, 3) == "");
 	},
 
-	feed_shows_faces = function() {
-		local a = MakePlayer(1, 0, 0, 2), b = MakePlayer(2, 0, 0, 3);
-		a.model = "models/police.mdl";
-		b.model = "models/humans/group03/male_04.mdl";
-		local d = ::HyperDials, first = d.Rows;
-		::HyperPrize.Kind = "tau";
-		::HyperPrize.Holder = a;
-		d.OnGameEvent_player_death({ userid = 2, attacker = 1, weapon = "cubemap" });
-		d.NextAt = 0.0;
-		Tick();
-		local s = d.State[a.entindex()];
-		Check("killer, gun, victim", s.dials[first] == d.Faces.find("police") + 1 && s.dials[first + 1] == d.Kills.find("tau") + 1 && s.dials[first + 2] == d.Faces.find("male_04") + 1);
-		Check("the game's own hidden", (a.props["m_Local.m_iHideHUD"] & 64) != 0);
-		d.OnGameEvent_player_death({ userid = 1, attacker = 0, weapon = "world" });
-		d.NextAt = 0.0;
-		Tick();
-		Check("newest first, no killer", s.dials[first] == 0 && s.dials[first + 1] == d.Kills.find("skull") + 1 && s.dials[first + 3] == d.Faces.find("police") + 1);
-		foreach (i in [ 1, 2, 3 ])
-			d.OnGameEvent_player_death({ userid = 1, attacker = 2, weapon = "smg1" });
-		Check("three rows", d.Feed.len() == d.FeedRows);
-		Tick(d.FeedLife + 0.1);
-		Check("gone", d.Feed.len() == 0 && s.dials[first + 2] == 0);
+	kill_blamed_on_an_icon = function() {
+		local p = MakePlayer(1, 0, 0, 2);
+		local blame = ::HyperDM.Blame(p, "combine_ball");
+		Check("named", blame.kv.classname == "combine_ball");
+		Check("reused", ::HyperDM.Blame(p, "combine_ball") == blame);
+		blame.valid = false;
+		Check("made again", ::HyperDM.Blame(p, "combine_ball").valid);
 	},
 
 	dials_skip_bots_and_leavers = function() {
