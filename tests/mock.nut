@@ -117,7 +117,7 @@ class Ent {
 	function GetSequenceDuration(seq) { return 1.0; }
 	function SetCycle(at) { kv.cycle <- at; }
 	function StopSound(sound) { kv.stopped <- sound; }
-	function ViewPunch(a) {}
+	function ViewPunch(a) { kv.punch <- a; }
 	function IsPlayer() { return cls == "player"; }
 	function GetClassname() { return cls; }
 	function GetName() { return ("targetname" in kv) ? kv.targetname : ""; }
@@ -170,6 +170,7 @@ class Ent {
 	function GetPhysVelocity() { return GetAbsVelocity(); }
 	function SetCollisionGroup(group) { kv.group <- group; }
 	function AddSolidFlags(flags) { kv.solidflags <- flags; }
+	function RemoveSolidFlags(flags) { kv.solidflags <- 0; }
 	function SetCustomViewModel(path) { kv.viewmodel <- path; }
 	function SetModelScale(s, d) { kv.scale <- s; }
 	function GetModelScale() { return ("scale" in kv) ? kv.scale : 1.0; }

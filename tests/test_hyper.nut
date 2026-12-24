@@ -523,6 +523,38 @@ Run({
 		Check("not from far beside", box.origin.y == 200.0 && (p.props.m_afButtonForced & K.ATTACK2) == 0);
 	},
 
+	grav_takes_back_a_slipped_body = function() {
+		local p = MakePlayer(1);
+		local dead = MakePlayer(2);
+		dead.model = "models/humans/group03/male_07.mdl";
+		dead.props.m_hRagdoll <- SpawnEntityFromTable("hl2mp_ragdoll", {});
+		local entry = ::HyperCorpse.Make(dead), box = entry.handle;
+		Hold(p, "weapon_physcannon");
+		local gun = p.props.m_hActiveWeapon;
+		local carry = function() {
+			p.props.m_nButtons = 0;
+			gun.props.m_hAttachedObject <- box;
+			::HyperCorpse.Grab(box);
+			Tick();
+			gun.props.m_hAttachedObject = null;
+			box.origin = Vector(150, 200, 40);
+		};
+		carry();
+		Tick(0.3);
+		Check("waits for the game to tell", box.origin.y == 200.0);
+		::HyperCorpse.Drop(box);
+		Check("stays limp", box.kv.drawn && entry.slipped);
+		Tick();
+		Check("back before the gun", box.origin.y == 0.0);
+		carry();
+		p.props.m_nButtons = K.ATTACK2;
+		Tick();
+		::HyperCorpse.Drop(box);
+		Check("laid down when let go", !box.kv.drawn);
+		Tick();
+		Check("and left there", box.origin.y == 200.0);
+	},
+
 	grav_leaves_matter_alone = function() {
 		local p = MakePlayer(1);
 		local st = Strip(p, 3);

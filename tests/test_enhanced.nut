@@ -556,10 +556,35 @@ Run({
 		local entry = Dead(MakePlayer(1));
 		local first = entry.ragdoll;
 		Check("the box stays unseen", !entry.handle.kv.drawn && first.valid);
+		entry.handle.vel = Vector(0, 0, -200);
+		::T.now += ::HyperCorpse.SettleAfter + 0.1;
+		::HyperCorpse.Tick(::T.now);
+		Check("solid while it falls", !entry.hollow);
+		entry.handle.vel = Vector();
+		::HyperCorpse.SweepAt = 0.0;
+		::HyperCorpse.Tick(::T.now);
+		Check("bullets pass it once it lies", entry.handle.kv.solidflags == 4);
 		::HyperCorpse.Grab(entry.handle);
-		Check("the ragdoll makes way", entry.held && entry.handle.kv.drawn && !first.valid);
+		Check("the ragdoll makes way", entry.held && entry.handle.kv.drawn && entry.handle.kv.solidflags == 0 && !first.valid);
 		::HyperCorpse.Release(entry.handle);
 		Check("a soft drop lays it down", ::HyperCorpse.Bodies.len() == 1 && !entry.handle.kv.drawn && entry.ragdoll.valid);
+	},
+
+	turning_drop_keeps_the_body = function() {
+		local entry = Dead(MakePlayer(1));
+		::HyperCorpse.Grab(entry.handle);
+		entry.handle.vel = Vector(500, 0, 0);
+		entry.handle.GetScriptScope().Dropped.call({ self = entry.handle });
+		Check("lies down", entry.thrownAt < 0.0 && !entry.handle.kv.drawn);
+	},
+
+	bots_aim_a_bit_off = function() {
+		local bot = MakePlayer(2);
+		bot.bot = true;
+		local p = MakePlayer(1);
+		::HyperBots.SwayAt = 0.0;
+		::HyperBots.Tick(::T.now);
+		Check("only the bot sways", ("punch" in bot.kv) && fabs(bot.kv.punch.x) <= ::HyperBots.Sway && !("punch" in p.kv));
 	},
 
 	thrown_body_splits = function() {
