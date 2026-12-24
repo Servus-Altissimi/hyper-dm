@@ -911,6 +911,13 @@ Run({
 		Check("props are drawn", can.kv.drawn);
 	},
 
+	props_are_always_sent = function() {
+		local can = Ent("prop_physics"), crate = Ent("prop_physics_respawnable");
+		::HyperProps.SoftAt = 0.0;
+		Tick();
+		Check("both kinds", (can.eflags & 131072) != 0 && (crate.eflags & 131072) != 0);
+	},
+
 	unseen_body_box_stays_unseen = function() {
 		local entry = Dead(MakePlayer(1));
 		entry.handle.props.m_fEffects <- 32;
