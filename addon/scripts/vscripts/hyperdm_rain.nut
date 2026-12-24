@@ -1,41 +1,39 @@
-// Rain on the maps that have it. It stops at whatever is solid, so roofs keep it out.
+// Rain on the maps that carry it: a shower on every square of ground that is open to the sky.
 ::HyperRain <- {
 	Id = "rain",
 	Every = 1.0,
-	Maps = [ "overwatch" ],
-	// One is thin, and the game does not let it be thicker.
-	Layers = 3,
-	// The game wants a brush for it, which every map has as its first one. The size is set after that.
-	Brush = "*1",
-	Half = 16000,
+	Effect = "hyperdm_rain_",
 	Loop = "ambient/water/water_flow_loop1.wav",
 	Volume = 0.1,
 
-	Cloud = null,
+	First = null,
 	Heard = {}
 }
 
 function HyperRain::Here() {
-	return Maps.find(::HyperDM.Place()) != null;
+	local name = ::HyperDM.Place();
+	return name in ::HyperShowers ? ::HyperShowers[name] : null;
 }
 
 function HyperRain::Precache() {
-	if (Here())
+	if (Here() != null)
 		PrecacheSound(Loop);
 }
 
-function HyperRain::Pour() {
-	for (local i = 0; i < Layers; i++) {
-		Cloud = SpawnEntityFromTable("func_precipitation", { model = Brush, origin = Vector(0, 0, 0), preciptype = 0, renderamt = 255 });
-		Cloud.SetSize(Vector(-Half, -Half, -Half), Vector(Half, Half, Half));
+function HyperRain::Pour(here) {
+	foreach (square in here) {
+		local shower = SpawnEntityFromTable("info_particle_system", { origin = square[1], effect_name = Effect + square[0], start_active = 1 });
+		if (First == null || !First.IsValid())
+			First = shower;
 	}
 }
 
 function HyperRain::Tick(now) {
-	if (!Here())
+	local here = Here();
+	if (here == null)
 		return;
-	if (Cloud == null || !Cloud.IsValid())
-		Pour();
+	if (First == null || !First.IsValid())
+		Pour(here);
 	foreach (p in ::HyperDM.Players()) {
 		local id = ::HyperDM.Userid(p);
 		if (IsPlayerABot(p) || id in Heard)

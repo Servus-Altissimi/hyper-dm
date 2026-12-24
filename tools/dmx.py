@@ -60,3 +60,37 @@ def materials(path):
         if name:
             out.add(name.replace("\\", "/").lower().removeprefix("materials/").removesuffix(".vmt"))
     return out
+
+
+def kind(value):
+    if isinstance(value, bool):
+        return BOOL
+    if isinstance(value, (int, float, str)):
+        return {int: INT, float: FLOAT, str: STRING}[type(value)]
+    return {3: 10, 4: 8}[len(value)]
+
+
+def write(path, elements):
+    """The reverse of parse, for numbers, text, colours (4 whole numbers) and vectors (3). A list holds elements, by index, and so does the attribute "child"."""
+    names = list(dict.fromkeys(name for e in elements for name in (e["type"], *e["attrs"])))
+    text = lambda s: s.encode("latin1") + b"\0"
+    out = [b"<!-- dmx encoding binary 2 format pcf 1 -->\n\0", struct.pack("<H", len(names)), *map(text, names), struct.pack("<i", len(elements))]
+    for i, e in enumerate(elements):
+        out += [struct.pack("<H", names.index(e["type"])), text(e["name"]), struct.pack("<4i", 0x72616E, 0, 0, i + 1)]
+    for e in elements:
+        out.append(struct.pack("<i", len(e["attrs"])))
+        for name, value in e["attrs"].items():
+            what = ELEMENT + 14 if isinstance(value, list) else ELEMENT if name == "child" else kind(value)
+            out.append(struct.pack("<HB", names.index(name), what))
+            if isinstance(value, list):
+                out.append(struct.pack(f"<{len(value) + 1}i", len(value), *value))
+            elif what == ELEMENT:
+                out.append(struct.pack("<i", value))
+            elif what == BOOL:
+                out.append(struct.pack("<B", value))
+            elif what == STRING:
+                out.append(text(value))
+            else:
+                out.append(struct.pack("<" + FIXED[what], *(value if isinstance(value, tuple) else (value,))))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"".join(out))

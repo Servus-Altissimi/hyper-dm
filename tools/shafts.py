@@ -54,7 +54,7 @@ def meets(points, way, tris):
         r = p[mine][:, None] - a
         u, v = (r[..., 0] * f[:, 1] - r[..., 1] * f[:, 0]) / area, (r[..., 1] * e[:, 0] - r[..., 0] * e[:, 1]) / area
         far = deep[near, 0] + u * (deep[near, 1] - deep[near, 0]) + v * (deep[near, 2] - deep[near, 0]) - d[mine][:, None]
-        out[mine] = np.where((u >= 0) & (v >= 0) & (u + v <= 1) & (far > 1), far, np.inf).min(1)
+        out[mine] = np.where((u >= 0) & (v >= 0) & (u + v <= 1) & (far > 1), far, np.inf).min(1, initial=np.inf)
     return out
 
 

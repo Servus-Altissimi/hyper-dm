@@ -172,7 +172,6 @@ class Ent {
 	function AddSolidFlags(flags) { kv.solidflags <- flags; }
 	function SetCustomViewModel(path) { kv.viewmodel <- path; }
 	function SetModelScale(s, d) { kv.scale <- s; }
-	function SetSize(a, b) { kv.size <- [ a, b ]; }
 	function GetModelScale() { return ("scale" in kv) ? kv.scale : 1.0; }
 	function KeyValueFromInt(k, v) { kv[k] <- v; }
 	function KeyValueFromFloat(k, v) { kv[k] <- v; }
