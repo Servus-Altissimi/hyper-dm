@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import again, ak, corpse, dmx, footprint, gluon, hud, kick, matter, outline, portal, shader, skins, tau, vtf, world
+from tools import again, ak, corpse, dmx, flares, footprint, gluon, hud, kick, matter, outline, portal, shader, skins, tau, vtf, world
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "run/mmod/e"
@@ -142,8 +142,8 @@ def systems():
     return sorted(p.relative_to(PACK).as_posix() for p in (PACK / "particles").glob("*.pcf"))
 
 
-def manifest():
-    return "particles_manifest\n{\n" + "".join(f'\t"file"\t"{p}"\n' for p in systems()) + "}\n"
+def manifest(own=()):
+    return "particles_manifest\n{\n" + "".join(f'\t"file"\t"{p}"\n' for p in (*systems(), *own)) + "}\n"
 
 
 def refs(vmt):
@@ -389,6 +389,7 @@ def build():
     shrink()
     # Published uncompressed, so it comes after the shrinking.
     footprint.build(PACK)
+    flares.build(PACK)
     relief()
     files = needs()
     everything = [p.relative_to(PACK) for p in PACK.rglob("*") if p.is_file()]

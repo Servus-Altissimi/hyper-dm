@@ -47,7 +47,7 @@ const PORTAL_AT_CONTROLS = 128;
 
 	Model = "models/hyperdm/portal.mdl",
 	Grow = 0.2,
-	Look = [ { color = "40 140 255", beam = { color = "40 140 255", width = 0.7 } }, { color = "255 140 20", beam = { color = "255 140 20", width = 0.7 } } ],
+	Look = [ { color = "40 140 255", beam = [ { color = "40 140 255", width = 8.0, amount = 70, life = 0.1 }, { color = "40 140 255", width = 0.7, amount = 255, life = 0.18 } ] }, { color = "255 140 20", beam = [ { color = "255 140 20", width = 8.0, amount = 70, life = 0.1 }, { color = "255 140 20", width = 0.7, amount = 255, life = 0.18 } ] } ],
 	Things = [ "prop_physics", "npc_grenade_frag", "grenade_ar2", "rpg_missile", "crossbow_bolt", "prop_combine_ball" ],
 	Sounds = { Blue = "weapons/portalgun/shoot_blue.wav", Orange = "weapons/portalgun/shoot_orange.wav", Bad = "weapons/portalgun/invalid.wav",
 	           Open = "weapons/portalgun/open.wav", Close = "weapons/portalgun/close.wav", Enter = "weapons/portalgun/enter.wav" },

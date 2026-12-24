@@ -18,8 +18,13 @@ const GLUON_SINE = 16;
 	ShakeEvery = 1.5,
 	Glow = "70 120 255",
 	// A coil around a straight core. The game rounds noise down to steps of 0.251, and one step is a coil of 25 units.
-	Beams = [ { width = 2.5, noise = 0.26, color = "60 100 255", sine = true }, { width = 4.0, noise = 1.0, color = "50 70 255", sine = false },
-	          { width = 2.0, noise = 0.0, color = "130 200 255", sine = false } ],
+	// Around those a wide glow, and thin lightning.
+	Beams = [ { width = 9.0, noise = 0.0, color = "25 50 220", amount = 45, sine = false }, { width = 2.4, noise = 0.26, color = "60 110 255", amount = 220, sine = true },
+	          { width = 3.5, noise = 1.0, color = "50 70 255", amount = 130, sine = false }, { width = 1.0, noise = 3.0, color = "170 210 255", amount = 200, sine = false },
+	          { width = 1.2, noise = 0.0, color = "190 220 255", amount = 220, sine = false } ],
+	// From tools/flares.py.
+	Hit = "hyperdm_gluon_hit",
+	Mouth = "hyperdm_gluon_muzzle",
 	Flare = "sprites/light_glow02_add.vmt",
 	Texture = "sprites/laserbeam.vmt",
 	Sounds = { Start = "weapons/gluon/egon_windup2.wav", Run = "weapons/gluon/egon_run3.wav", Off = "weapons/gluon/egon_off1.wav" },
@@ -58,13 +63,17 @@ function HyperGluon::Light(p, from, to, name) {
 	local parts = { start = start, end = end, extra = [] };
 	foreach (beam in Beams) {
 		local ent = SpawnEntityFromTable("env_beam", { LightningStart = name + "start", LightningEnd = name + "end", texture = Texture, rendercolor = beam.color,
-		                                               renderamt = 200, BoltWidth = beam.width, NoiseAmplitude = beam.noise, TextureScroll = 25, life = 0, spawnflags = 1 });
+		                                               renderamt = beam.amount, BoltWidth = beam.width, NoiseAmplitude = beam.noise, TextureScroll = 25, life = 0, spawnflags = 1 });
 		if (beam.sine)
 			NetProps.SetPropInt(ent, "m_nBeamFlags", NetProps.GetPropInt(ent, "m_nBeamFlags") | GLUON_SINE);
 		ent.AcceptInput("TurnOn", "", null, null);
 		parts.extra.append(ent);
 	}
-	parts.light <- SpawnEntityFromTable("light_dynamic", { origin = to, _light = Glow + " 255", brightness = 1, distance = 220, spotlight_radius = 0, pitch = -90 });
+	local burn = @(effect, origin, holder) (function(e) { e.AcceptInput("SetParent", "!activator", holder, holder); return e; })
+		(SpawnEntityFromTable("info_particle_system", { origin = origin, effect_name = effect, start_active = 1 }));
+	parts.extra.append(burn(Hit, to, end));
+	parts.extra.append(burn(Mouth, from, start));
+	parts.light <- SpawnEntityFromTable("light_dynamic", { origin = to, _light = Glow + " 255", brightness = 2, distance = 280, spotlight_radius = 0, pitch = -90 });
 	parts.light.AcceptInput("TurnOn", "", null, null);
 	return parts;
 }

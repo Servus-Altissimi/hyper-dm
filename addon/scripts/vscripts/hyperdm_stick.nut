@@ -19,7 +19,7 @@
 	Rest = 0.8,
 
 	Color = "110 190 255",
-	Arc = { color = "150 210 255", width = 1.6 },
+	Arc = [ { color = "150 210 255", width = 6.4, amount = 80, life = 0.1 }, { color = "150 210 255", width = 1.6, amount = 255, life = 0.18 }, { color = "150 210 255", width = 0.8, amount = 220, life = 0.24, noise = 3.0 } ],
 	// From a dull blue to nearly white.
 	Glow = [ [ 40, 90, 200 ], [ 190, 225, 255 ] ],
 	Flare = "sprites/light_glow02.vmt",

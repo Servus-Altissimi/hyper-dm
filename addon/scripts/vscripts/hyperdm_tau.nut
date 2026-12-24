@@ -25,8 +25,13 @@ const TAU_STOP = 4;
 
 	BeamTexture = "sprites/laserbeam.vmt",
 	BeamLife = 0.18,
-	ShotBeam = { color = "255 160 40", width = 2.0 },
-	ChargeBeam = { color = "255 240 200", width = 5.0 },
+	// Each beam is a white core in its colour and a wide glow, which go out one after the other. A charged one leaves a coil behind.
+	ShotBeam = [ { color = "255 110 20", width = 9.0, amount = 70, life = 0.08 }, { color = "255 160 40", width = 2.4, amount = 255, life = 0.18 }, { color = "255 245 220", width = 1.0, amount = 255, life = 0.12 } ],
+	ChargeBeam = [ { color = "255 110 20", width = 26.0, amount = 90, life = 0.14 }, { color = "255 170 60", width = 7.0, amount = 255, life = 0.22 }, { color = "255 250 235", width = 3.0, amount = 255, life = 0.28 },
+	               { color = "255 140 40", width = 1.6, amount = 220, life = 0.45, coil = 0.26 }, { color = "255 200 120", width = 0.8, amount = 200, life = 0.35, noise = 3.0 } ],
+	// From tools/flares.py.
+	Effects = { Hit = "hyperdm_tau_hit", Blast = "hyperdm_tau_blast", Muzzle = "hyperdm_tau_muzzle", Charge = "hyperdm_tau_charge" },
+	Coil = null,
 	Light = "255 170 60",
 	Sounds = { Fire = "weapons/gauss/fire1.wav", Charge = "weapons/gauss/chargeloop.wav", Empty = "weapons/pistol/pistol_empty.wav" },
 
@@ -71,6 +76,9 @@ function HyperTau::Hush(p) {
 	if (ChargedAt >= 0.0)
 		Silence(p, Sounds.Charge);
 	ChargedAt = -1.0;
+	if (Coil != null && Coil.IsValid())
+		Coil.Kill();
+	Coil = null;
 }
 
 // The game's own way to stop a sound knows only sound scripts, not files.
@@ -90,12 +98,19 @@ function HyperTau::Hum(p, sound, had, pitch) {
 function HyperTau::Beam(from, to, look) {
 	local name = "hyperdm_tau" + (::HyperTau.Beams++ % 64);
 	local ents = [ SpawnEntityFromTable("info_target", { targetname = name + "a", origin = from }), SpawnEntityFromTable("info_target", { targetname = name + "b", origin = to }) ];
-	local beam = SpawnEntityFromTable("env_beam", { LightningStart = name + "a", LightningEnd = name + "b", texture = BeamTexture, rendercolor = look.color,
-	                                                renderamt = 255, BoltWidth = look.width, life = 0, NoiseAmplitude = 0, spawnflags = 1 });
-	beam.AcceptInput("TurnOn", "", null, null);
-	ents.append(beam);
+	local longest = 0.0;
+	foreach (layer in look) {
+		local coil = "coil" in layer;
+		local beam = SpawnEntityFromTable("env_beam", { LightningStart = name + "a", LightningEnd = name + "b", texture = BeamTexture, rendercolor = layer.color, renderamt = layer.amount,
+		                                                BoltWidth = layer.width, life = 0, NoiseAmplitude = coil ? layer.coil : "noise" in layer ? layer.noise : 0, spawnflags = 1 });
+		if (coil)
+			NetProps.SetPropInt(beam, "m_nBeamFlags", NetProps.GetPropInt(beam, "m_nBeamFlags") | GLUON_SINE);
+		beam.AcceptInput("TurnOn", "", null, null);
+		EntFireByHandle(beam, "Kill", "", layer.life, null, null);
+		longest = layer.life > longest ? layer.life : longest;
+	}
 	foreach (ent in ents)
-		EntFireByHandle(ent, "Kill", "", BeamLife, null, null);
+		EntFireByHandle(ent, "Kill", "", longest, null, null);
 }
 
 function HyperTau::Burn(p, victim, damage, dir, spot) {
@@ -137,6 +152,7 @@ function HyperTau::Fire(p, damage, charged) {
 	local near = ::HyperGrav.Muzzle(p);
 	local ignore = p;
 	local punched = false;
+	::HyperFx.Burst(Effects.Muzzle, near, dir);
 	for (local i = 0; i < Hits && damage > LeastDamage; i++) {
 		local t = Ray(from, from + dir * Reach, ignore);
 		local door = ::HyperPortal.Door(from, dir, t);
@@ -151,9 +167,10 @@ function HyperTau::Fire(p, damage, charged) {
 		if (!t.hit)
 			break;
 		near = t.pos;
-		::HyperFx.Flash(t.pos - dir * 8, Light, charged ? 3 : 1, charged ? 260 : 120, BeamLife);
+		::HyperFx.Flash(t.pos - dir * 8, Light, charged ? 3 : 1, charged ? 320 : 150, BeamLife);
 		local struck = ("enthit" in t) ? t.enthit : null;
 		local wall = struck == null || struck.GetClassname() == "worldspawn" || !struck.IsPlayer() && NetProps.GetPropInt(struck, "m_takedamage") == 0;
+		::HyperFx.Burst(charged ? Effects.Blast : Effects.Hit, t.pos, wall ? t.plane_normal : dir * -1);
 		if (!wall) {
 			Burn(p, struck, damage, dir, t.pos);
 			from = t.pos + dir;
@@ -201,7 +218,11 @@ function HyperTau::Charge(p, now, passed) {
 		Pitch = 100;
 		Play(p, Sounds.Charge);
 		Animate(p, "spinup");
+		Coil = SpawnEntityFromTable("info_particle_system", { origin = ::HyperGrav.Muzzle(p), effect_name = Effects.Charge, start_active = 1 });
+		::HyperGrav.Carry(p, [ Coil ]);
 	}
+	if (Coil != null && Coil.IsValid())
+		::HyperGrav.Steady(p, Coil);
 	local held = now - ChargedAt;
 	local share = held < ChargeTime ? held / ChargeTime : 1.0;
 	Pitch = Hum(p, Sounds.Charge, Pitch, (100 + share * 120).tointeger());
