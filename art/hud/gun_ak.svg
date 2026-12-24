@@ -20,9 +20,9 @@
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
-     inkscape:zoom="1.2941176"
-     inkscape:cx="434.27273"
-     inkscape:cy="168.84091"
+     inkscape:zoom="0.32352941"
+     inkscape:cx="-1332.1818"
+     inkscape:cy="66.454545"
      inkscape:window-width="2540"
      inkscape:window-height="1374"
      inkscape:window-x="1928"
@@ -73,11 +73,11 @@
      d="M500 116c2 60-24 92-92 142l36 60c84-44 116-118 124-202z"
      id="path8" />
   <path
-     class="line"
-     d="m 492.95455,178.56819 58.06818,19.48863 m -90,20 52,40"
-     id="path9"
-     sodipodi:nodetypes="cccc"
-     style="stroke-width:1.80000086;stroke-dasharray:none" />
+     class="part"
+     d="m 510.08451,123.56451 c -2.88268,66.1747 -41.70834,102.7651 -93.55832,140.89009 l 25.12779,43.15458 C 505.70395,274.05919 549.96956,199.88521 557.03547,121.3466 Z"
+     id="path8-7"
+     style="fill:#ffffff;stroke:#000000;stroke-width:4.425;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+     sodipodi:nodetypes="ccccc" />
   <path
      class="part"
      d="M668 160l34 40 6 42 44-12-22-74 14-34h-60z"
