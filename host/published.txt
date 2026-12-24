@@ -855,6 +855,10 @@ ca056be3012de424 materials/models/weapons/w_egon/w_egon_reference.vmt
 5340f3d178309bfd materials/models/weapons/w_models/portalgun/w_portalgun_normal.vtf
 513d7759ea647e3f materials/models/weapons/w_models/portalgun/w_portalgun.vmt
 8e100fa038f8382b materials/models/weapons/w_models/portalgun/w_portalgun.vtf
+6005a8850079281b materials/sprites/hyperdm_beam_coil.vmt
+06e5f251ee4228d9 materials/sprites/hyperdm_beam_coil.vtf
+04d205bfcd73eafd materials/sprites/hyperdm_beam_ray.vmt
+d49739164d29fa7f materials/sprites/hyperdm_beam_ray.vtf
 f1d98f00aefcc575 materials/sprites/hyperdm_eye.vmt
 918fb50e928a3ed9 materials/sprites/hyperdm_eye.vtf
 6ba4a72fb8b41a97 materials/sprites/hyperdm_print.vmt
