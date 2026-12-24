@@ -6,6 +6,9 @@
 	          "Rosenberg", "Colette", "Bubb", "Cubbage", "Alyx", "Breen", "Russell", "Noriko", "Winston", "Leon", "Simmons", "Keller", "Green",
 	          "Cross" ],
 	Difficulty = 1,
+	// Degrees their aim is nudged off, and how often.
+	Sway = 1.2,
+	SwayEvery = 0.2,
 	WaitForHumans = true,
 	Combine = 2,
 	Rebels = 3,
@@ -18,6 +21,7 @@
 	Named = {},
 	Next = 0,
 	LabelAt = 0.0,
+	SwayAt = 0.0,
 	Quota = 0,
 	RampAt = 0.0
 }
@@ -111,9 +115,19 @@ function HyperBots::Repay() {
 	Owed.clear();
 }
 
+function HyperBots::Unsteady() {
+	foreach (p in ::HyperDM.Players())
+		if (IsPlayerABot(p) && p.IsAlive())
+			p.ViewPunch(QAngle(RandomFloat(-Sway, Sway), RandomFloat(-Sway, Sway), 0));
+}
+
 function HyperBots::Tick(now) {
 	Revive();
 	Repay();
+	if (now >= SwayAt) {
+		SwayAt = now + SwayEvery;
+		Unsteady();
+	}
 	if (Quota < Fill && now >= RampAt && (!WaitForHumans || ::HyperDM.Humans() > 0)) {
 		// The bot manager keeps the last map's timer after a map change; a forced add resets it.
 		if (Quota == 0)
