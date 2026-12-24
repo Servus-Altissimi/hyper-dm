@@ -879,6 +879,30 @@ Run({
 		Check("once a map", wall.inputs.len() == 1);
 	},
 
+	walls_off_told_to_who_comes = function() {
+		local P = ::HyperProps;
+		P.Told = {};
+		P.Shown = null;
+		local wall = SpawnEntityFromTable("func_occluder", {});
+		local p = MakePlayer(1);
+		Tick();
+		P.OnGameEvent_player_spawn({ userid = p.userid });
+		Tick(P.TellAfter + 0.1);
+		Check("blinks", wall.inputs.top().input == "Activate");
+		Tick(P.Blink + 0.05);
+		Check("and stays off", wall.inputs.len() == 3 && wall.inputs.top().input == "Deactivate");
+		P.OnGameEvent_player_spawn({ userid = p.userid });
+		Tick(P.TellAfter + 0.1);
+		Check("once per player", wall.inputs.len() == 3);
+	},
+
+	bug_reports_what_stands_around = function() {
+		local p = MakePlayer(1);
+		local can = Ent("prop_physics");
+		::HyperChat.Command(p, "!bug");
+		Check("report written", can.valid);
+	},
+
 	shafts_at_windows = function() {
 		local map = ::GetMapName;
 		::GetMapName <- function() { return "hyper_steamlab1"; };
