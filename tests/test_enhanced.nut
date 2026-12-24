@@ -983,6 +983,19 @@ Run({
 		Check("not again", !Has(Said(p), "cl_downloadfilter"));
 	},
 
+	dials_show_the_team = function() {
+		::T.cvars.mp_teamplay <- true;
+		local p = MakePlayer(1, 0, 0, 2);
+		Spawn(p);
+		Tick();
+		Check("combine", ::HyperDials.State[p.entindex()].dials[::HyperDials.Team] == 1);
+		p.team = 3;
+		::HyperDials.NextAt = 0.0;
+		Tick();
+		Check("rebels", ::HyperDials.State[p.entindex()].dials[::HyperDials.Team] == 2);
+		Check("no label", ::HyperMotion.SuitMax < 100.0);
+	},
+
 	dials_cap_and_blank = function() {
 		local s = { view = Ent("predicted_viewmodel"), dials = {} };
 		::HyperDials.Counter(s, 2, 3, 1234);
