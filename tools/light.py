@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ from tools.vrad import cubemap, game, heaven, lights, scene
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "run/maps"
 WORK = ROOT / "run/light"
+HIDDEN = 10
 MADE = ROOT / "run/relief"
 GAME = Path(os.environ.get("HL2DM", Path.home() / "servers/hl2dm"))
 CLIENT = Path(os.environ.get("HL2DM_CLIENT", Path.home() / ".steam/steam/steamapps/common/Half-Life 2 Deathmatch"))
@@ -216,6 +218,16 @@ def wake(where, static, look):
     return made, static
 
 
+def whole(rows, entities):
+    """The entities as rows, with the outputs that the map gives more than once. Entities that are new come last."""
+    out = [list(e.items()) for e in entities]
+    for i, (row, e) in enumerate(zip(rows, entities)):
+        many = {k for k, n in Counter(k for k, _ in row).items() if n > 1}
+        # The script sets the exposure, so the map keeps its hands off.
+        out[i] = [(k, v) for k, v in out[i] if k not in many] + [(k, v) for k, v in row if k in many and (v == e[k] or "tonemap" not in v)]
+    return out
+
+
 def program():
     out, source = WORK / "bake", Path(__file__).parent / "vrad/bake.cpp"
     if not out.exists() or out.stat().st_mtime < source.stat().st_mtime:
@@ -288,8 +300,12 @@ def make(name, fast=False):
 
     ambient = sky[[0, 1, 2, 3, 4]].mean((0, 1, 2))
     games = world.store(out, lights.world(bsp, layers, ambient))
+    # Props faded out in plain sight. One that fades at nothing is hidden on purpose.
+    near = static["fade"][:, 1] > HIDDEN
+    static["flags"][near] &= 0xFE
+    static["fade"][near] = 0
     games["sprp"][2] = games["sprp"][2][:-static.nbytes] + static.tobytes()
-    bsp.set_entities([list(e.items()) for e in entities])
+    bsp.set_entities(whole(bsp.entities(), entities))
     pak = world.pak | made | heaven.files(sky_name, paint)
     pak |= cubemap.shoot(bsp, pak, old, lambda cams: shots(name, cams))
     pak |= puddles.mirrors(name, wet, lambda cams: shots(name, cams))
