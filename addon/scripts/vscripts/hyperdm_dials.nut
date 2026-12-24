@@ -1,9 +1,11 @@
 const SECOND_SLOT = 1;
 // The counters and the crosshair.
 const HIDE_COUNTERS = 264;
+// The game's kill feed, which has no icons for our guns.
+const HIDE_FEED = 64;
 const UNDRAWN = 32;
 
-// Health, armour and ammunition for everyone, drawn by a model in the second gun slot. See tools/dials.py.
+// Health, armour, ammunition and a kill feed for everyone, drawn by a model in the second gun slot. See tools/dials.py.
 ::HyperDials <- {
 	Id = "dials",
 	Model = "models/hyperdm/dials2.mdl",
@@ -18,19 +20,30 @@ const UNDRAWN = 32;
 	Usual = "16:9",
 	Narrow = 300.0,
 	Reach = 554.0,
-	// First dial of each counter; its plate, and then its digits.
-	Health = 2,
-	Suit = 6,
-	Ammo = 10,
-	Spare = 14,
-	Alt = 17,
-	Dot = 20,
-	Team = 21,
+	// First dial of each.
+	Sides = 0,
+	Health = 1,
+	Suit = 4,
+	Ammo = 7,
+	Spare = 10,
+	Alt = 13,
+	Team = 14,
+	Rows = 15,
+	// The feed: how many rows, and seconds each stays.
+	FeedRows = 3,
+	FeedLife = 6.0,
+	// In the order of tools/dials.py.
+	Faces = [ "combine_soldier", "combine_soldier_prisonguard", "combine_super_soldier", "police", "male_01", "male_02", "male_03", "male_04", "male_05", "male_06", "male_07",
+	          "male_08", "male_09", "female_01", "female_02", "female_03", "female_04", "female_06", "female_07", "miku", "hecu", "teto", "gordon" ],
+	Kills = [ "357", "ar2", "crossbow_bolt", "smg1", "shotgun", "rpg_missile", "grenade_frag", "pistol", "physics", "combine_ball", "smg1_grenade", "crowbar", "stunstick", "slam",
+	          "tau", "gluon", "ak", "skull" ],
 	// Of a step, in the pose parameter.
 	Step = 25.0 / 255.0,
+	Fine = 10.0 / 255.0,
 
 	NextAt = 0.0,
 	Shape = {},
+	Feed = [],
 	State = {}
 }
 
@@ -80,8 +93,7 @@ function HyperDials::Set(s, dial, mark, value) {
 
 // Both sides sit at the edges of the player's own screen.
 function HyperDials::Spread(s, shape) {
-	foreach (side in [ 0, 1 ])
-		Set(s, side, shape, (Shapes[shape] - Narrow) / Reach);
+	Set(s, Sides, shape, (Shapes[shape] - Narrow) / Reach);
 }
 
 // Digits from the left; a number below 0 shows nothing.
@@ -93,9 +105,37 @@ function HyperDials::Digits(s, first, count, number) {
 		Turn(s, first + i, i < text.len() ? text[i] - '0' + 1 : 0);
 }
 
-function HyperDials::Counter(s, plate, count, number) {
-	Turn(s, plate, number < 0 ? 0 : 1);
-	Digits(s, plate + 1, count, number);
+function HyperDials::Face(p) {
+	local model = p.GetModelName().tolower();
+	foreach (i, name in Faces)
+		if (model.find("/" + name + ".mdl") != null)
+			return i;
+	return Faces.find(p.GetTeam() == HyperTeam.COMBINE ? "combine_soldier" : "male_07");
+}
+
+function HyperDials::OnGameEvent_player_death(params) {
+	local victim = ::HyperDM.FromUserid(params.userid);
+	if (victim == null)
+		return;
+	local killer = ("attacker" in params) ? ::HyperDM.FromUserid(params.attacker) : null;
+	if (killer == victim)
+		killer = null;
+	local weapon = ("weapon" in params) ? params.weapon : "";
+	local how = Kills.find("weapon_" + weapon != ::HyperPrize.Weapon ? weapon : killer != null && killer == ::HyperPrize.Holder ? ::HyperPrize.Kind : "ak");
+	if (how == null)
+		how = Kills.find(killer == null ? "skull" : "physics");
+	// As dials: 0 shows nothing.
+	Feed.insert(0, { until = Time() + FeedLife, dials = [ killer == null ? 0 : Face(killer) + 1, how + 1, Face(victim) + 1 ] });
+	if (Feed.len() > FeedRows)
+		Feed.pop();
+}
+
+function HyperDials::Roll(s) {
+	for (local row = 0; row < FeedRows; row++)
+		for (local i = 0; i < 3; i++) {
+			local step = row < Feed.len() ? Feed[row].dials[i] : 0;
+			Set(s, Rows + row * 3 + i, step, step * Fine);
+		}
 }
 
 // The game lists reserve ammo only in the table of everything a player has.
@@ -117,18 +157,18 @@ function HyperDials::Reserve(reserves, kind) {
 
 function HyperDials::Guns(s, p, gun) {
 	if (gun == null) {
-		Counter(s, Ammo, 3, -1);
+		Digits(s, Ammo, 3, -1);
 		Digits(s, Spare, 3, -1);
-		Counter(s, Alt, 2, -1);
+		Digits(s, Alt, 1, -1);
 		return;
 	}
 	local prize = ::HyperPrize.Is(gun);
 	local reserves = prize ? {} : Reserves(s, p, gun);
 	local spare = Reserve(reserves, gun.GetPrimaryAmmoType());
 	local clip = gun.GetMaxClip1() > 0 ? gun.Clip1() : -1;
-	Counter(s, Ammo, 3, clip < 0 ? spare : clip);
+	Digits(s, Ammo, 3, clip < 0 ? spare : clip);
 	Digits(s, Spare, 3, clip < 0 ? -1 : spare);
-	Counter(s, Alt, 2, Reserve(reserves, gun.GetSecondaryAmmoType()));
+	Digits(s, Alt, 1, Reserve(reserves, gun.GetSecondaryAmmoType()));
 }
 
 function HyperDials::InScope(p) {
@@ -137,26 +177,27 @@ function HyperDials::InScope(p) {
 }
 
 function HyperDials::Hide(p, on) {
-	local was = NetProps.GetPropInt(p, "m_Local.m_iHideHUD");
+	local was = NetProps.GetPropInt(p, "m_Local.m_iHideHUD") | HIDE_FEED;
 	local hidden = on ? was | HIDE_COUNTERS : was & ~HIDE_COUNTERS;
-	if (hidden != was)
-		NetProps.SetPropInt(p, "m_Local.m_iHideHUD", hidden);
+	NetProps.SetPropInt(p, "m_Local.m_iHideHUD", hidden);
 }
 
 function HyperDials::Show(p) {
 	local s = Of(p);
-	Hide(p, !p.IsAlive() || !InScope(p));
+	// The view at the end of a match is as narrow as a scope.
+	Hide(p, !p.IsAlive() || ::HyperWin.View != null || !InScope(p));
 	local effects = NetProps.GetPropInt(s.view, "m_fEffects");
 	if (effects & UNDRAWN)
 		NetProps.SetPropInt(s.view, "m_fEffects", effects & ~UNDRAWN);
 	local alive = p.IsAlive();
 	local health = alive ? p.GetHealth() : -1;
 	local suit = alive ? NetProps.GetPropInt(p, "m_ArmorValue") : 0;
-	Counter(s, Health, 3, health);
-	Counter(s, Suit, 3, suit > 0 ? suit : -1);
+	Digits(s, Health, 3, health);
+	Digits(s, Suit, 3, suit > 0 ? suit : -1);
 	Guns(s, p, alive ? NetProps.GetPropEntity(p, "m_hActiveWeapon") : null);
-	Turn(s, Dot, alive ? 1 : 0);
-	Turn(s, Team, !alive || !::HyperDM.Teamplay() ? 0 : p.GetTeam() == HyperTeam.COMBINE ? 1 : 2);
+	// The crosshair comes with it, and alone at 3.
+	Turn(s, Team, !alive ? 0 : !::HyperDM.Teamplay() ? 3 : p.GetTeam() == HyperTeam.COMBINE ? 1 : 2);
+	Roll(s);
 	Spread(s, p.entindex() in Shape ? Shape[p.entindex()] : Usual);
 	local skin = health <= HurtAt ? 1 : 0;
 	if (skin != s.skin) {
@@ -169,6 +210,8 @@ function HyperDials::Tick(now) {
 	if (now < NextAt)
 		return;
 	NextAt = now + Every;
+	while (Feed.len() > 0 && now >= Feed.top().until)
+		Feed.pop();
 	foreach (id, s in clone State)
 		if (!s.p.IsValid()) {
 			Take(s);
