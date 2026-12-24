@@ -5,7 +5,7 @@
 	Names = [ "Kleiner", "Barney", "Grigori", "Eli", "Magnusson", "Odessa", "Uriah", "Mossman", "Laszlo", "Griggs", "Sheckley", "Lamarr",
 	          "Rosenberg", "Colette", "Bubb", "Cubbage", "Alyx", "Breen", "Russell", "Noriko", "Winston", "Leon", "Simmons", "Keller", "Green",
 	          "Cross" ],
-	Difficulty = 0,
+	Difficulty = 1,
 	WaitForHumans = true,
 	Combine = 2,
 	Rebels = 3,

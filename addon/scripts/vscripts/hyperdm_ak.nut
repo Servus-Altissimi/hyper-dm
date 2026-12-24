@@ -31,7 +31,7 @@ const AK_ACTIVE = 2;
 	// The bots do not know this gun, so they are told to draw it.
 	DrawEvery = 2.0,
 	// How much wider they shoot. Their shots to the head count as any other.
-	BotCone = 0.05,
+	BotCone = 0.03,
 
 	Hands = {},
 	DrawAt = 0.0

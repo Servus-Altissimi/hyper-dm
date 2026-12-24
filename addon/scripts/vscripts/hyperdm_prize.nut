@@ -24,7 +24,7 @@ const PRIZE_DUCKING = 2;
 	BotRange = 2000.0,
 	BotLook = 0.2,
 	// Seconds an enemy has to stay in a bot's sights before it fires.
-	BotReact = 0.6,
+	BotReact = 0.4,
 
 	EyeSprite = "sprites/hyperdm_eye.vmt",
 	EyeColor = "255 150 20",
