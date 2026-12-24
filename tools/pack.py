@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, outline, portal, rays, shader, skins, tau, vtf, world
+from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, order, outline, portal, rays, shader, skins, tau, vtf, world
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "run/mmod/e"
@@ -373,6 +373,7 @@ def build():
     kick.build(PACK / "models/hyperdm/v_ak.mdl", KICKS)
     for model, names in AGAIN.items():
         again.build(PACK / f"models/hyperdm/{model}.mdl", names)
+    order.build(PACK)
     lift()
     blood()
     gibs()

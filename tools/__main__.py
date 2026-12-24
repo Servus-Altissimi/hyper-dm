@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools import assets as asset_files
-from tools import dials, footprint, pack, rain, rays
+from tools import dials, footprint, order, pack, rain, rays
 from tools.bundle import bundle
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +53,9 @@ def place(custom):
     (mod / "maps").mkdir(exist_ok=True)
     if pack.PACK.exists():
         shutil.copytree(pack.PACK, fx)
+        # The server times and numbers animations, so it goes by the guns every player has.
+        for name in order.stock():
+            (fx / name).unlink(missing_ok=True)
     files = needed(custom)
     # The relief of walls is shared by the maps, so it stays outside them whatever its size. The footprint, the beams and the dials came after the maps were out.
     loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf") or name.startswith((footprint.NAME, rays.NAME, dials.NAME, dials.HOME))}
