@@ -1,5 +1,6 @@
 const CORPSE_GROUP = 11;
 const CORPSE_DEBRIS = 256;
+const CORPSE_HOLLOW = 4;
 
 // A body is the client's own ragdoll. The server keeps one unseen box beside it for the gravity gun; while someone carries or throws it, the
 // box shows itself as a limp body that the client animates, and on impact the client makes the pieces.
@@ -18,10 +19,13 @@ const CORPSE_DEBRIS = 256;
 	SettleAfter = 1.0,
 
 	ThrownSpeed = 350.0,
+	// Letting go while turning is no throw.
+	FlungSpeed = 650.0,
 	ImpactChange = 250.0,
 	ThrownFor = 6.0,
 	TowedFor = 0.4,
 	RestSpeed = 40.0,
+	StillSpeed = 5.0,
 	PieceKeep = 0.25,
 	PieceLift = 120.0,
 	Sounds = [ "physics/flesh/flesh_bloody_break.wav", "physics/body/body_medium_break2.wav" ],
@@ -54,12 +58,11 @@ function HyperCorpse::Make(p) {
 	// It starts out on its back, the way it will most likely land.
 	local handle = SpawnEntityFromTable("prop_physics_override", { origin = p.GetOrigin() + Vector(0, 0, Chest), angles = QAngle(-90, yaw, 0), model = limp,
 	                                                               skin = p.GetSkin(), health = 0, spawnflags = CORPSE_DEBRIS });
-	handle.SetDrawEnabled(false);
-	handle.SetCollisionGroup(CORPSE_GROUP);
+	Hide(handle);
 	// The same shove as the ragdoll gets, so both end up in the same place.
 	handle.SetPhysVelocity(p.GetAbsVelocity() + NetProps.GetPropVector(ragdoll, "m_vecForce") * (1.0 / RagdollMass));
 	Hook(handle);
-	local entry = { handle = handle, ragdoll = ragdoll, owner = p, model = p.GetModelName(), born = Time(), settled = false, held = false,
+	local entry = { handle = handle, ragdoll = ragdoll, owner = p, model = p.GetModelName(), born = Time(), settled = false, held = false, hollow = false, slipped = false,
 	                thrownAt = -1.0, towedAt = -1.0, velocity = Vector(0, 0, 0) };
 	Bodies.append(entry);
 	Trim();
@@ -72,7 +75,8 @@ function HyperCorpse::Hook(handle) {
 	scope.Grabbed <- function() { ::HyperCorpse.Grab(self); };
 	scope.Released <- function() { ::HyperCorpse.Release(self); };
 	handle.ConnectOutput("OnPhysGunPickup", "Grabbed");
-	handle.ConnectOutput("OnPhysGunDrop", "Released");
+	scope.Dropped <- function() { ::HyperCorpse.Drop(self); };
+	handle.ConnectOutput("OnPhysGunDrop", "Dropped");
 	handle.ConnectOutput("OnPhysGunPunt", "Released");
 }
 
@@ -89,11 +93,27 @@ function HyperCorpse::Bury(entry) {
 	entry.ragdoll = null;
 }
 
-// Swaps the ragdoll on the floor for the limp body.
+// Swaps the ragdoll on the floor for the limp body, which passes players and junk until it is thrown.
 function HyperCorpse::Lift(entry) {
 	Bury(entry);
 	entry.handle.SetDrawEnabled(true);
-	entry.handle.SetCollisionGroup(0);
+	if (entry.hollow) {
+		entry.hollow = false;
+		entry.handle.RemoveSolidFlags(CORPSE_HOLLOW);
+		entry.handle.AcceptInput("EnableMotion", "", null, null);
+	}
+}
+
+function HyperCorpse::Hide(handle) {
+	handle.SetDrawEnabled(false);
+	handle.SetCollisionGroup(CORPSE_GROUP);
+}
+
+// The ragdoll seldom comes to rest right on the box, and an unseen box must not stop bullets. It is held still, or it would sink into the floor.
+function HyperCorpse::Hollow(entry) {
+	entry.hollow = true;
+	entry.handle.AcceptInput("DisableMotion", "", null, null);
+	entry.handle.AddSolidFlags(CORPSE_HOLLOW);
 }
 
 // The game makes a new body for a player only if the last one is no longer theirs.
@@ -122,8 +142,7 @@ function HyperCorpse::Lay(entry) {
 	entry.ragdoll = ragdoll;
 	entry.born = Time();
 	entry.settled = false;
-	entry.handle.SetDrawEnabled(false);
-	entry.handle.SetCollisionGroup(CORPSE_GROUP);
+	Hide(entry.handle);
 }
 
 function HyperCorpse::Grab(handle) {
@@ -131,6 +150,7 @@ function HyperCorpse::Grab(handle) {
 	if (entry == null)
 		return;
 	entry.held = true;
+	entry.slipped = false;
 	entry.thrownAt = entry.towedAt = -1.0;
 	Lift(entry);
 }
@@ -143,21 +163,33 @@ function HyperCorpse::Tow(entry) {
 	entry.towedAt = Time();
 }
 
-function HyperCorpse::Release(handle) {
+function HyperCorpse::Drop(handle) {
+	local entry = Entry(handle);
+	if (entry != null && ::HyperGrav.Slipped(entry)) {
+		entry.held = false;
+		entry.slipped = true;
+		Tow(entry);
+		return;
+	}
+	Release(handle, FlungSpeed);
+}
+
+function HyperCorpse::Release(handle, limit = null) {
 	local entry = Entry(handle);
 	if (entry == null)
 		return;
 	entry.held = false;
 	entry.velocity = handle.GetPhysVelocity();
-	if (entry.velocity.Length() < ThrownSpeed) {
+	if (entry.velocity.Length() < (limit == null ? ThrownSpeed : limit)) {
 		Lay(entry);
 		return;
 	}
 	Lift(entry);
+	handle.SetCollisionGroup(0);
 	entry.thrownAt = Time();
 }
 
-function HyperCorpse::Drop(entry) {
+function HyperCorpse::Remove(entry) {
 	Bury(entry);
 	if (entry.handle.IsValid())
 		entry.handle.Kill();
@@ -168,7 +200,7 @@ function HyperCorpse::Trim() {
 		if (Bodies[i].held)
 			i++;
 		else
-			Drop(Bodies.remove(i));
+			Remove(Bodies.remove(i));
 }
 
 function HyperCorpse::Break(entry) {
@@ -205,7 +237,7 @@ function HyperCorpse::Tick(now) {
 		}
 		// Someone who is kicked dies on the way out and takes the ragdoll along.
 		if (entry.ragdoll != null && !entry.ragdoll.IsValid()) {
-			Drop(Bodies.remove(i));
+			Remove(Bodies.remove(i));
 			continue;
 		}
 		if (!entry.settled && now - entry.born > SettleAfter && (entry.owner == null || !entry.owner.IsValid() || entry.owner.IsAlive()))
@@ -214,6 +246,8 @@ function HyperCorpse::Tick(now) {
 			entry.towedAt = -1.0;
 			Lay(entry);
 		}
+		if (entry.ragdoll != null && !entry.hollow && now - entry.born > SettleAfter && entry.handle.GetPhysVelocity().Length() < StillSpeed)
+			Hollow(entry);
 		if (entry.held || entry.thrownAt < 0.0)
 			continue;
 		local velocity = entry.handle.GetPhysVelocity();

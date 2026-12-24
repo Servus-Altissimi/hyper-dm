@@ -9,10 +9,14 @@
 	ReachSpeed = 550.0,
 	Bulky = 110.0,
 	// Bodies are taken this far from the crosshair, and a bit more with distance: what a player sees lies near the server's box, seldom on it.
-	BodyGap = 70.0,
+	BodyGap = 100.0,
 	BodySpread = 0.06,
 	BodyHold = 90.0,
 	SnapFor = 0.3,
+	// A body that slips out of the gun is taken back, this many times in a row at most.
+	Slips = 5,
+	Firm = 1.0,
+	LetFor = 0.2,
 	PuntRange = 200.0,
 	PuntForce = 650.0,
 	PuntLift = 220.0,
@@ -41,7 +45,7 @@ function HyperGrav::Liftable(ent) {
 function HyperGrav::StateOf(p) {
 	local id = p.entindex();
 	if (!(id in State))
-		State[id] <- { prev = 0, puntAt = 0.0, jumpAt = 0.0, snapAt = -1.0, pullAt = 0.0, busy = false };
+		State[id] <- { p = p, prev = 0, puntAt = 0.0, jumpAt = 0.0, snapAt = -1.0, pullAt = 0.0, busy = false, body = null, slips = 0, slipAt = 0.0, letAt = -1.0 };
 	return State[id];
 }
 
@@ -127,10 +131,34 @@ function HyperGrav::Body(p) {
 // Puts a body's box right before the gun and keeps the button down until the stock code has picked it up.
 function HyperGrav::Snap(p, s, body, now) {
 	local ahead = body.limit * 0.6 < BodyHold ? body.limit * 0.6 : BodyHold;
+	// Shows it and makes it solid; it lies down again by itself if the gun does not take it.
+	::HyperCorpse.Tow(body.entry);
 	// SetAbsOrigin does not last on an object that lies still.
 	body.entry.handle.Teleport(true, p.EyePosition() + p.EyeAngles().Forward() * ahead, false, QAngle(), true, Vector(0, 0, 0));
 	s.snapAt = now;
 	NetProps.SetPropInt(p, "m_afButtonForced", NetProps.GetPropInt(p, "m_afButtonForced") | HyperKey.ATTACK2);
+}
+
+// The stock gun lets go of a body at every bump or quick turn.
+function HyperGrav::Slipped(entry) {
+	foreach (s in State)
+		if (s.body == entry)
+			return s.p.IsValid() && s.p.IsAlive() && s.slips < Slips && Time() - s.letAt > LetFor;
+	return false;
+}
+
+function HyperGrav::Regain(p, s, now) {
+	local entry = s.body;
+	// The game tells the body a moment after the gun is empty.
+	if (entry.held && entry.handle.IsValid())
+		return;
+	s.body = null;
+	if (!entry.slipped || !entry.handle.IsValid())
+		return;
+	entry.slipped = false;
+	s.slips = now - s.slipAt > Firm ? 1 : s.slips + 1;
+	s.slipAt = now;
+	Snap(p, s, { entry = entry, limit = (Trace(p, BodyHold * 2.0).pos - p.EyePosition()).Length() }, now);
 }
 
 function HyperGrav::Unforce(p, s) {
@@ -196,12 +224,25 @@ function HyperGrav::Tick(now) {
 		local buttons = NetProps.GetPropInt(p, "m_nButtons");
 		local pressed = buttons & ~s.prev;
 		s.prev = buttons;
-		if (!armed)
+		if (pressed & (HyperKey.ATTACK | HyperKey.ATTACK2))
+			s.letAt = now;
+		if (!armed) {
+			s.body = null;
 			continue;
+		}
 		// The press that lets go of something must not grab it again.
-		if (Carrying(weapon))
+		if (Carrying(weapon)) {
 			s.busy = true;
-		else if (!(buttons & (HyperKey.ATTACK | HyperKey.ATTACK2)))
+			s.body = ::HyperCorpse.Entry(NetProps.GetPropEntity(weapon, "m_hAttachedObject"));
+			if (now - s.slipAt > Firm)
+				s.slips = 0;
+			continue;
+		}
+		if (s.body != null && !snapping) {
+			Regain(p, s, now);
+			continue;
+		}
+		if (!(buttons & (HyperKey.ATTACK | HyperKey.ATTACK2)))
 			s.busy = false;
 		if (snapping || s.busy)
 			continue;
