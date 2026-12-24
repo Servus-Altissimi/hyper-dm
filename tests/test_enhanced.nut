@@ -726,25 +726,47 @@ Run({
 		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
 	},
 
+	steps_follow_the_gait = function() {
+		local S = ::HyperSteps, p = MakePlayer(1, 0, 0, 2), floor = MakePlayer(2, 0, 0, 2);
+		S.Feet.clear();
+		NetProps.SetPropInt(p, "m_iPlayerSoundType", 1);
+		local heard = function(speed, seconds, rise = 0) {
+			::T.sounds.clear();
+			p.vel = Vector(speed, 0, rise);
+			for (local t = 0.0; t < seconds; t += 0.02)
+				Tick(0.02);
+			return ::T.sounds.filter(@(i, s) s.ent == p && s.sound.find(S.Boots[1]) == 0);
+		};
+		NetProps.SetPropEntity(p, "m_hGroundEntity", floor);
+		Check("still", heard(0, 1.0).len() == 0);
+		local walk = heard(250, 4.0), run = heard(370, 4.0);
+		Check("walks quietly", walk.len() >= 9 && walk.len() <= 11 && walk[0].volume == S.Walk.volume);
+		Check("sprints louder and faster", run.len() > walk.len() && run[1].volume == S.Run.volume);
+		NetProps.SetPropInt(p, "m_fFlags", 2);
+		Check("ducks silently", heard(250, 2.0).len() == 0);
+		NetProps.SetPropInt(p, "m_fFlags", 0);
+		NetProps.SetPropEntity(p, "m_hGroundEntity", null);
+		local jump = heard(0, 0.5, 200);
+		Check("jumps once", jump.len() == 1 && jump[0].volume == S.Jump);
+		heard(0, 0.5, -400);
+		NetProps.SetPropEntity(p, "m_hGroundEntity", floor);
+		local land = heard(0, 0.5);
+		Check("lands once", land.len() == 1 && land[0].volume == S.Land);
+	},
+
 	puddles_wet_the_steps = function() {
-		local W = ::HyperWet, p = MakePlayer(1, 0, 0, 2), here = W.Here;
+		local W = ::HyperWet, p = MakePlayer(1, 0, 0, 2), here = W.Here, foot = { wet = 0 };
 		W.Here = [ [ Vector(1000, 0, 0), 100, 50, 90 ] ];
-		W.Feet.clear();
 		local step = function(spot) {
 			p.origin = spot;
 			::T.sounds.clear();
-			NetProps.SetPropInt(p, "m_Local.m_nStepside", 1 - NetProps.GetPropInt(p, "m_Local.m_nStepside"));
-			Tick();
-			return ::T.sounds.filter(@(i, s) W.Sounds.find(s.sound) != null);
+			W.Step(p, foot);
+			return ::T.sounds;
 		};
-		Tick();
 		Check("dry floor", step(Vector(500, 0, 0)).len() == 0);
 		Check("beside the short side", step(Vector(1080, 0, 0)).len() == 0);
 		local first = step(Vector(1000, 80, 0));
 		Check("in it", first.len() == 1 && first[0].volume == W.Volume);
-		::T.sounds.clear();
-		Tick();
-		Check("silent between steps", ::T.sounds.filter(@(i, s) W.Sounds.find(s.sound) != null).len() == 0);
 		local last = W.Volume, count = 0;
 		while (count < 20) {
 			local heard = step(Vector(500, 0, 0));
