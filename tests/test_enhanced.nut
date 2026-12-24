@@ -896,6 +896,29 @@ Run({
 		Check("once per player", wall.inputs.len() == 3);
 	},
 
+	hiding_never_lasts = function() {
+		local P = ::HyperProps;
+		P.CheckAt = P.SoftAt = 0.0;
+		P.BlinkAt = null;
+		local wall = SpawnEntityFromTable("func_occluder", {}), portal = SpawnEntityFromTable("func_areaportal", {}), can = Ent("prop_physics");
+		Tick();
+		wall.props.m_bActive <- 1;
+		can.props.m_fEffects <- 32;
+		wall.inputs.clear();
+		Tick(P.CheckEvery + 0.1);
+		Check("walls go off again", wall.inputs.len() == 1 && wall.inputs[0].input == "Deactivate");
+		Check("portals stay open", portal.inputs.top().input == "Open");
+		Check("props are drawn", can.kv.drawn);
+	},
+
+	unseen_body_box_stays_unseen = function() {
+		local entry = Dead(MakePlayer(1));
+		entry.handle.props.m_fEffects <- 32;
+		::HyperProps.SoftAt = 0.0;
+		Tick(::HyperProps.SoftEvery + 0.1);
+		Check("left alone", !entry.handle.kv.drawn);
+	},
+
 	bug_reports_what_stands_around = function() {
 		local p = MakePlayer(1);
 		local can = Ent("prop_physics");
