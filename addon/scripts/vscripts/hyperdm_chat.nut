@@ -8,8 +8,8 @@
 		rebels = [ "male_01", "male_02", "male_03", "male_04", "male_05", "male_06", "male_07", "male_08", "male_09",
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
-	// As in hyperdm_mapcycle.txt. Players see what follows the version.
-	Maps = [ "hyper4_lockdown", "hyper4_overwatch", "hyper3_powerhouse", "hyper3_resistance", "hyper4_runoff", "hyper3_steamlab", "hyper3_underpass" ],
+	// As in hyperdm_mapcycle.txt. Players see the place, without hyper_ and the version.
+	Maps = [ "hyper_lockdown1", "hyper_overwatch1", "hyper_powerhouse1", "hyper_resistance1", "hyper_runoff1", "hyper_steamlab1", "hyper_underpass1" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,
@@ -31,13 +31,12 @@
 	Accent = "\x07" + "40D0C0",
 	Plain = "\x01",
 	Help = [
-		[ "!team", "switch sides, or !team combine / resistance / spectate" ],
-		[ "!fov 75-110", "field of view, remembered" ],
-		[ "!model", "your looks, !model list for the names" ],
-		[ "!tau !gluon !matter !portal !ak", "draw that gun if you carry it" ],
-		[ "!rtv", "vote for another map" ],
-		[ "!votekick name", "vote a player off" ],
-		[ "right mouse", "hold with the stunstick to charge it" ]
+		[ "!team", "switch sides" ],
+		[ "!fov 75-110", "field of view" ],
+		[ "!model list", "player models" ],
+		[ "!rtv", "change map" ],
+		[ "!votekick name", "kick a player" ],
+		[ "!tau !gluon !matter !portal !ak", "draw a gun" ]
 	],
 	Sides = { combine = HyperTeam.COMBINE, resistance = HyperTeam.REBELS, rebels = HyperTeam.REBELS, spectate = HyperTeam.SPECTATOR, spec = HyperTeam.SPECTATOR },
 	SideNames = { [HyperTeam.SPECTATOR] = "the spectators", [HyperTeam.COMBINE] = "the Combine", [HyperTeam.REBELS] = "the Resistance" },
@@ -64,13 +63,13 @@ function HyperChat::ModelPath(name) {
 
 function HyperChat::ModelsFor(p) {
 	if (!::HyperDM.Teamplay()) {
-		local all = [ ::HyperSkins.Names[HyperTeam.COMBINE], ::HyperSkins.Names[HyperTeam.REBELS] ];
+		local all = ::HyperSkins.All();
 		all.extend(Models.combine);
 		all.extend(Models.rebels);
 		return all;
 	}
 	local combine = p.GetTeam() == HyperTeam.COMBINE;
-	local own = [ ::HyperSkins.Names[combine ? HyperTeam.COMBINE : HyperTeam.REBELS] ];
+	local own = clone ::HyperSkins.Names[combine ? HyperTeam.COMBINE : HyperTeam.REBELS];
 	own.extend(combine ? Models.combine : Models.rebels);
 	return own;
 }
@@ -282,7 +281,7 @@ function HyperChat::RockTheVote(p) {
 }
 
 function HyperChat::MapTitle(name) {
-	return name.slice(name.find("_") + 1);
+	return ::HyperDM.PlaceOf(name);
 }
 
 function HyperChat::DrawMaps() {

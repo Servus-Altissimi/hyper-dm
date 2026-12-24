@@ -4,7 +4,7 @@ enum HyperDmg { BULLET = 2, CLUB = 128, SHOCK = 256 }
 enum HyperMask { BRUSH = 16395, SOLID = 33636363, SHOT = 1174421507 }
 
 ::HyperDM <- {
-	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_windows", "hyperdm_shafts", "hyperdm_rain", "hyperdm_puddles", "hyperdm_wet", "hyperdm_steps", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",
+	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_windows", "hyperdm_shafts", "hyperdm_showers", "hyperdm_rain", "hyperdm_puddles", "hyperdm_wet", "hyperdm_steps", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",
 	          "hyperdm_matter", "hyperdm_grav", "hyperdm_gluon", "hyperdm_props", "hyperdm_motion", "hyperdm_dash", "hyperdm_loot", "hyperdm_tau", "hyperdm_portal", "hyperdm_prize", "hyperdm_ak", "hyperdm_draw", "hyperdm_stick", "hyperdm_through", "hyperdm_supply", "hyperdm_death", "hyperdm_hud", "hyperdm_win", "hyperdm_sound", "hyperdm_skins" ],
 
 	TickDelay = -1,
@@ -28,8 +28,15 @@ function HyperDM::Log(msg) {
 
 // The map without what stands before its first underscore.
 function HyperDM::Place() {
-	local name = GetMapName(), at = name.find("_");
-	return at == null ? name : name.slice(at + 1);
+	return PlaceOf(GetMapName());
+}
+
+// "overwatch" for hyper_overwatch12 and for dm_overwatch.
+function HyperDM::PlaceOf(map) {
+	local at = map.find("_"), end = map.len();
+	while (end > 0 && map[end - 1] >= '0' && map[end - 1] <= '9')
+		end--;
+	return map.slice(at == null ? 0 : at + 1, end);
 }
 
 function HyperDM::Register(feature) {

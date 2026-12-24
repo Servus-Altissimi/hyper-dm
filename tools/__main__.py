@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools import assets as asset_files
-from tools import footprint, pack
+from tools import footprint, pack, rain
 from tools.bundle import bundle
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,7 +29,7 @@ DOWNLOADS = "http://hyperlyfe.hs.vc/dl"
 # 12 against 12; the bot manager always keeps one slot free for a human.
 SLOTS = 25
 SQ = os.environ.get("SQ", "sq")
-# hyper<version>_<name of the stock map>
+# hyper_<name of the stock map><version>
 MAPS = (ADDON / "cfg/hyperdm_mapcycle.txt").read_text().split()
 # Hundreds of small files download slowly one by one, so they go inside the maps. Anything larger downloads once for all maps.
 LOOSE = 100_000
@@ -59,11 +59,13 @@ def place(custom):
     inside = {name: path.read_bytes() for name, path in files.items() if name not in loose}
     maps = {}
     for name in MAPS:
-        stock = "dm_" + name.split("_", 1)[1]
+        spot = name.removeprefix("hyper_").rstrip("0123456789")
+        stock = f"dm_{spot}"
         lit = RUN / f"maps/{stock}.bsp"
         source = lit if lit.exists() else GAME / f"hl2mp/maps/{stock}.bsp"
         out = mod / f"maps/{name}.bsp"
-        out.write_bytes(bundle(source.read_bytes(), name, inside | {f"maps/{name}_particles.txt": pack.manifest().encode()}))
+        wet = rain.files() if spot in rain.MAPS else {}
+        out.write_bytes(bundle(source.read_bytes(), name, inside | wet | {f"maps/{name}_particles.txt": pack.manifest(p for p in wet if p.endswith(".pcf")).encode()}))
         shutil.copyfile(ADDON / f"maps/{stock}.nav", out.with_suffix(".nav"))
         out.with_suffix(".res").write_text(asset_files.res(loose))
         maps[f"maps/{name}.bsp"] = out

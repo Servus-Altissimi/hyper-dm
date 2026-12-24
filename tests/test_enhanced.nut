@@ -856,7 +856,7 @@ Run({
 
 	shafts_at_windows = function() {
 		local map = ::GetMapName;
-		::GetMapName <- function() { return "hyper2_steamlab"; };
+		::GetMapName <- function() { return "hyper_steamlab1"; };
 		::HyperShafts.First = null;
 		Tick();
 		Tick();
@@ -868,22 +868,36 @@ Run({
 		Check("one for every window, once", count == ::HyperWindows.steamlab.places.len());
 	},
 
+	shots_strike_walls = function() {
+		local p = MakePlayer(1, 0, 0, 3);
+		local named = @(name) ::T.particles.filter(@(i, e) e.name == name).len();
+		::T.particles.clear();
+		::T.trace <- function(t) { t.hit = true; t.pos = Vector(100, 0, 0); t.plane_normal <- Vector(-1, 0, 0); t.enthit <- SpawnEntityFromTable("worldspawn", {}); };
+		::HyperFx.Fired(p, ::HyperFx.Muzzles.weapon_pistol, "weapon_pistol");
+		Check("sparks and smoke", named(::HyperFx.Spark) == 1 && named(::HyperFx.Smoke) == 1);
+		::HyperFx.Fired(p, ::HyperFx.Muzzles.weapon_shotgun, "weapon_shotgun");
+		Check("no guess for pellets", named(::HyperFx.Spark) == 1);
+		::T.trace = null;
+	},
+
+	skins_by_team = function() {
+		local names = ::HyperSkins.Names;
+		Check("two for each", names[2].len() == 2 && names[3].len() == 2 && ::HyperSkins.All().len() == 4);
+		foreach (name in ::HyperSkins.All())
+			Check(name + " has a body and an outline", ::HyperCorpse.Models.find(name) != null && ::HyperClarity.Shapes.find(name) != null);
+	},
+
 	rain_on_overwatch_only = function() {
-		local map = ::GetMapName, clouds = function() {
-			local count = 0;
-			foreach (e in ::T.ents)
-				if (e.valid && e.cls == "func_precipitation")
-					count++;
-			return count;
-		};
-		::HyperRain.Cloud = null;
+		local map = ::GetMapName, showers = @() ::T.ents.filter(@(i, e) e.valid && e.cls == "info_particle_system").len();
+		::HyperRain.First = null;
+		local before = showers();
 		::HyperRain.Tick(0.0);
-		Check("dry elsewhere", clouds() == 0);
-		::GetMapName <- function() { return "hyper2_overwatch"; };
+		Check("dry elsewhere", showers() == before);
+		::GetMapName <- function() { return "hyper_overwatch1"; };
 		::HyperRain.Tick(0.0);
 		::HyperRain.Tick(1.0);
 		::GetMapName <- map;
-		Check("poured once", clouds() == ::HyperRain.Layers);
+		Check("one on every square, once", showers() == before + ::HyperShowers.overwatch.len());
 	},
 
 	shafts_skip_other_maps = function() {

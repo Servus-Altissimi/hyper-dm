@@ -1,7 +1,7 @@
-hyper4_lockdown
-hyper4_overwatch
-hyper3_powerhouse
-hyper3_resistance
-hyper4_runoff
-hyper3_steamlab
-hyper3_underpass
+hyper_lockdown1
+hyper_overwatch1
+hyper_powerhouse1
+hyper_resistance1
+hyper_runoff1
+hyper_steamlab1
+hyper_underpass1

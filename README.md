@@ -21,7 +21,7 @@ Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join wi
 | win | A match ends after 7 minutes or at 100 points with COMBINE WINS, RESISTANCE WINS or DRAW over a view of the whole map from outside, which starts close on the worst pile of bodies and pulls back, to CP Violation for the Combine and Triage at Dawn otherwise; then the scoreboard and the next map of the cycle. `mp_timelimit` is a minute longer than the match | `Spare`, `Goal`, `Lasts`, `Music`, `Pitch`, `Fov`, `Close`, `Stay`, `Pull` |
 | death | The dead see a dark fog in place of the red screen | `FogEnd`, `Dark` |
 | props | Players walk through small junk that lies still; it turns solid when it is lifted, shoved or flying. Broken crates are gone for good, and no prop fades out with distance. Bots throw props and bodies at enemies with their gravity gun | `Small`, `Thin`, `Rolling`, `ThrowEvery`, `ThrowChance`, `ThrowRange`, `ThrowSpeed` |
-| skins | Hatsune Miku is in the Combine's pool of models and Kasane Teto in the Resistance's, as players, bodies and pieces; `!model` picks one | `Names`, `Share`; the models come from `tools/skins.py` |
+| skins | Hatsune Miku and a Half-Life 1 HECU grunt are in the Combine's pool of models, Kasane Teto and Half-Life 1's Gordon in the Resistance's, as players, bodies and pieces; `!model` picks one | `Names`, `Share`; the models come from `tools/skins.py` |
 | sound | Overwatch counts down at 3 minutes and 1 minute, and Half-Life's Hazardous Environments plays in the last 35 s or once a team is within 10 points of winning; a heartbeat at 30 health or less | `Lines`, `Theme`, `Final`, `Close`, `Weak`, `Beat` |
 
 ## Enhanced features (inherited)
@@ -45,8 +45,8 @@ Server owners can override any knob without editing the mod: put a `scripts/vscr
 
 ```
 python3 -m tools run                         install the mod and start srcds on the LAN address, port 27015, restarting after crashes
-python3 -m tools run --map hyper4_overwatch --port 27016 --players 12 --dev
-python3 -m tools send "changelevel hyper4_runoff"   a console command over RCON (--port for another server)
+python3 -m tools run --map hyper_overwatch1 --port 27016 --players 12 --dev
+python3 -m tools send "changelevel hyper_runoff1"   a console command over RCON (--port for another server)
 python3 -m tools smoke --port 27050           run tests/game/*.nut on a live server and print the results
 python3 -m tools crashtest [--stock]          kill a bot every 5 s until the server crashes, 5 runs, on port 27030
 python3 -m tools soak [--stock] [--minutes 10] [--bots 8]   let bots fight and count crashes and kills
