@@ -4,7 +4,7 @@ enum HyperDmg { BULLET = 2, CLUB = 128, SHOCK = 256 }
 enum HyperMask { BRUSH = 16395, SHOT = 1174421507 }
 
 ::HyperDM <- {
-	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",
+	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_windows", "hyperdm_shafts", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",
 	          "hyperdm_matter", "hyperdm_grav", "hyperdm_gluon", "hyperdm_props", "hyperdm_motion", "hyperdm_dash", "hyperdm_loot", "hyperdm_tau", "hyperdm_portal", "hyperdm_prize", "hyperdm_ak", "hyperdm_draw", "hyperdm_stick", "hyperdm_through", "hyperdm_supply", "hyperdm_death", "hyperdm_hud", "hyperdm_win", "hyperdm_sound", "hyperdm_skins" ],
 
 	TickDelay = -1,

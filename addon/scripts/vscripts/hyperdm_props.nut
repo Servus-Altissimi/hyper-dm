@@ -18,10 +18,14 @@ const NO_DRAW = 32;
 	// Faster than this it hits players again.
 	Rolling = 120.0,
 
+	// Farther than any map is long.
+	Always = 60000.0,
+
 	NextThrow = {},
 	ThrowAt = 0.0,
 	SoftAt = 0.0,
-	Known = {}
+	Known = {},
+	Shown = null
 }
 
 function HyperProps::Junk(prop) {
@@ -29,6 +33,16 @@ function HyperProps::Junk(prop) {
 	local sides = [ size.x, size.y, size.z ];
 	sides.sort();
 	return sides[2] <= Small || sides[1] <= Thin;
+}
+
+// Old maps save work by hiding props behind walls and pieces of map far away, both in plain sight.
+function HyperProps::Show() {
+	Shown = SpawnEntityFromTable("info_target", { targetname = "hyperdm_shown" });
+	local e = null;
+	while ((e = Entities.FindByClassname(e, "func_occluder")) != null)
+		e.AcceptInput("Deactivate", "", null, null);
+	while ((e = Entities.FindByClassname(e, "func_lod")) != null)
+		NetProps.SetPropFloat(e, "m_fDisappearDist", Always);
 }
 
 function HyperProps::Meet(prop) {
@@ -103,6 +117,8 @@ function HyperProps::Throw(p, target) {
 }
 
 function HyperProps::Tick(now) {
+	if (Shown == null || !Shown.IsValid())
+		Show();
 	if (now >= SoftAt) {
 		SoftAt = now + SoftEvery;
 		Soften();

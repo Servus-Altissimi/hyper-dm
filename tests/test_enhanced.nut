@@ -726,13 +726,37 @@ Run({
 		Check("heal tracked", v.health == 85 && ::HyperDM.Hurt({ userid = 1, attacker = 2, health = 80 }) == 5);
 	},
 
-	look_clears_shafts = function() {
-		::HyperLook.Post = null;
-		local first = SpawnEntityFromTable("prop_dynamic", { model = ::HyperLook.Shaft }), second = SpawnEntityFromTable("prop_dynamic", { model = ::HyperLook.Shaft });
-		local other = SpawnEntityFromTable("prop_dynamic", { model = "models/props_c17/chair02a.mdl" });
+	nothing_hides = function() {
+		::HyperProps.Shown = null;
+		local wall = SpawnEntityFromTable("func_occluder", {}), far = SpawnEntityFromTable("func_lod", {});
 		Tick();
-		Check("shafts gone", !first.IsValid() && !second.IsValid());
-		Check("other props stay", other.IsValid());
+		Check("occluder off", wall.inputs.len() == 1 && wall.inputs[0].input == "Deactivate");
+		Check("lod stays", NetProps.GetPropFloat(far, "m_fDisappearDist") == ::HyperProps.Always);
+		Tick();
+		Check("once a map", wall.inputs.len() == 1);
+	},
+
+	shafts_at_windows = function() {
+		local map = ::GetMapName;
+		::GetMapName <- function() { return "hyper2_steamlab"; };
+		::HyperShafts.First = null;
+		Tick();
+		Tick();
+		::GetMapName <- map;
+		local count = 0;
+		foreach (e in ::T.ents)
+			if (e.valid && e.model != null && e.model.find(::HyperShafts.Path) == 0)
+				count++;
+		Check("one for every window, once", count == ::HyperWindows.steamlab.places.len());
+	},
+
+	shafts_skip_other_maps = function() {
+		local map = ::GetMapName;
+		::GetMapName <- function() { return "dm_other"; };
+		::HyperShafts.First = null;
+		Tick();
+		::GetMapName <- map;
+		Check("nothing placed", ::HyperShafts.First == null);
 	},
 
 	look_applies_grade_and_bloom = function() {
