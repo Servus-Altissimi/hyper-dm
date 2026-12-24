@@ -6,7 +6,7 @@ const UNDRAWN = 32;
 // Health, armour and ammunition for everyone, drawn by a model in the second gun slot. See tools/dials.py.
 ::HyperDials <- {
 	Id = "dials",
-	Model = "models/hyperdm/dials.mdl",
+	Model = "models/hyperdm/dials2.mdl",
 	Every = 0.05,
 	// Reading reserve ammo is the costly part.
 	ReserveEvery = 0.2,

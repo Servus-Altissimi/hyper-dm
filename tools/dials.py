@@ -12,8 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from tools import hud, logo, model, vtf
 
-NAME = "models/hyperdm/dials"
-HOME = "materials/hyperdm/dials_"
+NAME = "models/hyperdm/dials2"
+HOME = "materials/hyperdm/dials2_"
 # Closer than any gun reaches, or the gun would cover it.
 DEPTH = 1.25
 # The game's 480 lines at that depth.
@@ -38,18 +38,19 @@ COUNTERS = {
 }
 # In the order of the server's steps, above the health.
 TEAMS, TEAM_TOP = ["combine", "rebels"], 408
-DOT, DOT_SIZE = (480, 0, 32, 32), 14
+DOT, DOT_SIZE = (480, 0, 32, 32), 8
 GRAIN = 5.0
 # Half of a 16:9 screen, where the digits look at the screen behind them, and how much of it one sheet covers.
 USUAL, LOOK = 426.7, 1 / 32
 # How bright the red, green and blue behind may be before the digits' own turns dark, and how sharply it does.
+# Red goes first, or teal floors would turn it into the red of low health.
 # So steep that the light of the room, which this shader insists on, makes no difference.
-TURNS, GAIN = (0.25, 0.45, 0.45), 30
+TURNS, GAIN = (0.1, 0.28, 0.28), 30
 # The first counter, the health, turns red.
-HURT = {"dials_solid": "dials_hurtsolid", "dials_sheet": "dials_hurt"}
+HURT = {"dials2_solid": "dials2_hurtsolid", "dials2_sheet": "dials2_hurt"}
 FLAT = '''"%s"
 {
-	"$basetexture" "hyperdm/dials_sheet"
+	"$basetexture" "hyperdm/dials2_sheet"
 	"$model" "1"
 	"%s" "1"
 	"$nocull" "1"
@@ -64,7 +65,7 @@ NEGATIVE = f'''	"$detail" "%s"
 '''
 NOISE = '''"Modulate"
 {
-	"$basetexture" "hyperdm/dials_grain"
+	"$basetexture" "hyperdm/dials2_grain"
 	"$model" "1"
 	"$mod2x" "1"
 	"$nocull" "1"
@@ -161,7 +162,7 @@ def shapes():
         numbers["alt"].append((raised(behind(icon, left - USUAL + NARROW, TEAM_TOP - 8), i + 1), bone))
     wide = 2 * (NARROW + REACH) + 40
     grain = quad(-wide / 2, 0, wide, 480, 0.05, (0, 0, SHEET[0] * wide / 114, SHEET[1] * 480 / 114))
-    meshes = [mesh(f"dials_{kind}", numbers[name]) for kind in ("solid", "sheet") for name in COUNTERS] + [mesh("dials_grain", [(grain, 0)])]
+    meshes = [mesh(f"dials2_{kind}", numbers[name]) for kind in ("solid", "sheet") for name in COUNTERS] + [mesh("dials2_grain", [(grain, 0)])]
     return meshes, dials, parents
 
 
@@ -213,7 +214,7 @@ def animate(mdl, dials):
 def build(pack):
     meshes, dials, parents = shapes()
     bones = [model.Bone("root", -1, np.zeros(3))] + [model.Bone(f"dial_{name}", parent, np.zeros(3)) for name, parent in zip(dials, parents)]
-    rows = [[m.material for m in meshes], [HURT[m.material] if i % len(COUNTERS) == 0 else m.material for i, m in enumerate(meshes[:-1])] + ["dials_grain"]]
+    rows = [[m.material for m in meshes], [HURT[m.material] if i % len(COUNTERS) == 0 else m.material for i, m in enumerate(meshes[:-1])] + ["dials2_grain"]]
     path = pack / NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     model.write(path.parent, path.name, meshes, model.Box(np.full(3, 2.0), np.array([DEPTH, 0, 0])), bones=bones, skins=rows)

@@ -3,7 +3,7 @@
 	Cvars = { sv_maxspeed = "370", hl2_normspeed = "250", hl2_sprintspeed = "370", hl2_walkspeed = "150", sv_airaccelerate = "30" },
 	EndlessSprint = true,
 	// Below 100 the game takes away its own team label, which hyperdm_dials has an icon for.
-	SuitMax = 95.0,
+	SuitMax = 50.0,
 	Explosives = [ "rpg_missile", "grenade_ar2", "npc_grenade_frag" ],
 	SelfHeal = 0.75,
 	SelfKnock = 380.0,
@@ -25,6 +25,12 @@ function HyperMotion::Refill() {
 		if (!IsPlayerABot(p) && ::HyperDM.Playing(p) && NetProps.GetPropFloat(p, "m_HL2Local.m_flSuitPower") != SuitMax)
 			NetProps.SetPropFloat(p, "m_HL2Local.m_flSuitPower", SuitMax);
 	}
+}
+
+// A spawn fills it up, which would bring the label back for a moment.
+function HyperMotion::OnGameEvent_player_spawn(params) {
+	if (EndlessSprint)
+		Refill();
 }
 
 function HyperMotion::Tick(now) {
