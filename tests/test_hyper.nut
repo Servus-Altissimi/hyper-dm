@@ -1041,7 +1041,21 @@ Run({
 			P.Eyes.clear();
 		}
 		Check("gluon is teal", C[P.Kinds.gluon.skin] == C.TealSkin);
-		Check("materializer is green", C[P.Kinds.matter.skin] == C.GreenSkin);
+		P.Kind = "matter";
+		P.Take(p);
+		C.Mark(p);
+		Check("materializer is green", C.Marked[p.entindex()].outline.inputs.top().param == P.Kinds.matter.tint);
+	},
+
+	bots_use_only_the_ray = function() {
+		local P = ::HyperPrize;
+		local bot = MakePlayer(1, 20, 0, 2);
+		bot.bot = true;
+		P.Kind = "matter";
+		P.Place(Vector(0, 0, 0));
+		Tick();
+		Check("walks into it and has it", P.Holder == bot);
+		Check("never builds", ::HyperMatter.Carry(bot, ::T.now, true, K.ATTACK2) == ::HyperStatue.Ray.Left && Blocks() == 0);
 	},
 
 	nobody_uses_up_an_ak = function() {
