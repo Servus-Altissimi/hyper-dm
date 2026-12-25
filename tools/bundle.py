@@ -47,3 +47,11 @@ def bundle(bsp, name, files):
     body += bytes(-len(body) % 4)
     struct.pack_into("<3i4x", body, HEADER + LUMP * PAK, len(body), out.tell(), 0)
     return bytes(body) + out.getvalue()
+
+
+def pictures(bsp, folder):
+    """The pictures in this folder of materials that the materials in the map's archive use, by their path in the game."""
+    offset, length = pak_of(bsp)
+    with zipfile.ZipFile(io.BytesIO(bsp[offset:offset + length])) as pak:
+        texts = [pak.read(info).decode("latin-1").lower().replace("\\", "/") for info in pak.infolist() if info.filename.lower().endswith(".vmt")]
+    return {f"materials/{found}.vtf" for text in texts for found in re.findall(rf"{folder}/[^\s\"]+", text)}

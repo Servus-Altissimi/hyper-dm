@@ -14,8 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tools import assets as asset_files
-from tools import dials, footprint, order, pack, rain, rays, sign, slot
-from tools.bundle import bundle
+from tools import dials, footprint, order, pack, rain, rays, relief, sign, slot
+from tools.bundle import bundle, pictures
 
 ROOT = Path(__file__).resolve().parent.parent
 ADDON = ROOT / "addon"
@@ -69,9 +69,12 @@ def place(custom):
         source = lit if lit.exists() else GAME / f"hl2mp/maps/{stock}.bsp"
         out = mod / f"maps/{name}.bsp"
         wet = rain.files() if spot in rain.MAPS else {}
-        out.write_bytes(bundle(source.read_bytes(), name, inside | wet | {f"maps/{name}_particles.txt": pack.manifest(p for p in wet if p.endswith(".pcf")).encode()}))
+        body = bundle(source.read_bytes(), name, inside | wet | {f"maps/{name}_particles.txt": pack.manifest(p for p in wet if p.endswith(".pcf")).encode()})
+        out.write_bytes(body)
         shutil.copyfile(ADDON / f"maps/{stock}.nav", out.with_suffix(".nav"))
-        out.with_suffix(".res").write_text(asset_files.res(loose))
+        # Files download one by one, so a map asks only for the walls it has.
+        walls = pictures(body, relief.BUMPS)
+        out.with_suffix(".res").write_text(asset_files.res(path for path in loose if path in walls or not path.startswith(f"materials/{relief.BUMPS}/")))
         maps[f"maps/{name}.bsp"] = out
     return maps | loose
 
