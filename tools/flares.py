@@ -7,6 +7,7 @@ SYSTEMS = "particles/hyperdm_guns.pcf"
 HOME = "particle/hyperdm"
 FAR = 5000.0
 BLUE, PALE = (70, 130, 255, 255), (190, 225, 255, 255)
+ICE = (90, 200, 255, 255)
 ORANGE, GOLD = (255, 120, 30, 255), (255, 215, 140, 255)
 GREY, ASH = (120, 120, 125, 255), (80, 78, 76, 255)
 # The game draws no trails with a SpriteCard, so sparks have a plain material.
@@ -76,11 +77,12 @@ class Systems:
 def effects():
     s = Systems()
     spark, glow, smoke = SHADERS
-    boil = s.system("gluon_hit_glow", glow, (BLUE, PALE), (0.06, 0.1), (12.0, 24.0), (90, 170), rate=28.0, reach=3.0)
-    haze = s.system("gluon_hit_smoke", smoke, (GREY, BLUE), (0.5, 0.9), (5.0, 8.0), (30, 60), rate=14.0, speed=(8.0, 30.0), pull=60.0, grow=(1.0, 3.0), fade=0.1)
-    s.system("gluon_hit", spark, (BLUE, PALE), (0.15, 0.45), (0.8, 1.6), (180, 255), rate=80.0, speed=(90.0, 320.0), pull=-500.0, drag=0.03, trail=(0.03, 0.06), children=(boil, haze))
-    crackle = s.system("gluon_muzzle_sparks", spark, (BLUE, PALE), (0.05, 0.12), (0.3, 0.6), (150, 255), rate=30.0, speed=(40.0, 110.0), trail=(0.03, 0.06))
-    s.system("gluon_muzzle", glow, (BLUE, PALE), (0.04, 0.08), (3.0, 6.0), (80, 150), rate=25.0, reach=0.5, children=(crackle,))
+    for gun, tone, pale in (("gluon", BLUE, PALE), ("matter_combine", ICE, PALE), ("matter_rebels", ORANGE, GOLD)):
+        boil = s.system(f"{gun}_hit_glow", glow, (tone, pale), (0.06, 0.1), (12.0, 24.0), (90, 170), rate=28.0, reach=3.0)
+        haze = s.system(f"{gun}_hit_smoke", smoke, (GREY, tone), (0.5, 0.9), (5.0, 8.0), (30, 60), rate=14.0, speed=(8.0, 30.0), pull=60.0, grow=(1.0, 3.0), fade=0.1)
+        s.system(f"{gun}_hit", spark, (tone, pale), (0.15, 0.45), (0.8, 1.6), (180, 255), rate=80.0, speed=(90.0, 320.0), pull=-500.0, drag=0.03, trail=(0.03, 0.06), children=(boil, haze))
+        crackle = s.system(f"{gun}_muzzle_sparks", spark, (tone, pale), (0.05, 0.12), (0.3, 0.6), (150, 255), rate=30.0, speed=(40.0, 110.0), trail=(0.03, 0.06))
+        s.system(f"{gun}_muzzle", glow, (tone, pale), (0.04, 0.08), (3.0, 6.0), (80, 150), rate=25.0, reach=0.5, children=(crackle,))
 
     flash = s.system("tau_hit_flash", glow, (ORANGE, GOLD), (0.1, 0.14), (22.0, 28.0), (220, 255), count=2, grow=(1.0, 0.3))
     puff = s.system("tau_hit_smoke", smoke, (ASH, GREY), (0.6, 1.1), (5.0, 9.0), (50, 90), count=4, ahead=((15.0, -15.0, -5.0), (60.0, 15.0, 25.0)), grow=(1.0, 2.8), fade=0.1)

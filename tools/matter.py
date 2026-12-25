@@ -63,7 +63,9 @@ def textures(folder):
 class Facets:
     """Triangles with corners of their own, so the light breaks on every edge."""
 
-    def __init__(self):
+    # Facets of a slab lean only a little, so the lean counts more than it is.
+    def __init__(self, lean=(1, 3, 3)):
+        self.lean = lean
         self.spots, self.normals, self.marks = [], [], []
 
     def add(self, corners, middle):
@@ -79,8 +81,7 @@ class Facets:
             normal = -normal
         self.spots += corners
         self.normals += [normal] * 3
-        # Facets lean only a little, so the lean counts more than it is.
-        lean = normal * (1, 3, 3)
+        lean = normal * self.lean
         shade = int(np.clip((lean / np.linalg.norm(lean) @ LIGHT + 1) / 2 * SIDE, 0, SIDE - 1))
         self.marks += [((shade + 0.5) / SIDE, 0.5)] * 3
 

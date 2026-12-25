@@ -16,7 +16,8 @@ SHAPES = {
 }
 # Skin order; hyperdm_clarity.nut picks a skin by this index.
 # The ally line is white, and the server tints it by health.
-SKINS = {"ally": (1.0, 1.0, 1.0), "gold": (1.0, 0.8, 0.0), "white": (1.0, 1.0, 1.0), "violet": (0.65, 0.2, 1.0), "teal": (0.1, 1.0, 0.7)}
+# Violet is green by now: the models players already have go by the name.
+SKINS = {"ally": (1.0, 1.0, 1.0), "gold": (1.0, 0.8, 0.0), "white": (1.0, 1.0, 1.0), "violet": (0.3, 1.0, 0.0), "teal": (0.1, 1.0, 0.7)}
 # Seen by both teams, and in plain view as well.
 OPEN = ("gold", "white", "violet", "teal")
 # The great guns, and the pack's model that the outline follows; the others come from the game and from build().

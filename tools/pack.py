@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, order, outline, portal, rays, shader, sign, skins, tau, vpk, vtf, world
+from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, order, outline, portal, rays, shader, sign, skins, statue, tau, vpk, vtf, world
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "run/mmod/e"
@@ -409,6 +409,7 @@ def build():
     print(f"outlined {outline.build(PACK, {"portal": portal.plain()})} shapes", flush=True)
     matter.build(PACK)
     print(f"cut up {corpse.build(PACK)} bodies", flush=True)
+    print(f"carved {len(statue.build(PACK))} statues", flush=True)
     print(f"sharpened {world.build(PACK)} world materials", flush=True)
     shrink()
     # Published uncompressed, so it comes after the shrinking.
