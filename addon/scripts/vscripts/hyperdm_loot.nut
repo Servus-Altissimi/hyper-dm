@@ -115,8 +115,8 @@ function HyperLoot::Rescue() {
 				if (!(ent in Spots))
 					continue;
 				at = Spots[ent];
-				ent.SetAbsOrigin(at + Vector(0, 0, 16));
-				ent.SetPhysVelocity(Vector(0, 0, 0));
+				// SetAbsOrigin leaves the physics behind, and those would pull it straight back.
+				ent.Teleport(true, at + Vector(0, 0, 16), false, QAngle(), true, Vector(0, 0, 0));
 			}
 			else if (ent in Spots && ent.GetPhysVelocity().Length() > Still)
 				at = Spots[ent];
@@ -130,6 +130,8 @@ function HyperLoot::Drop(cls, spot, velocity) {
 	local gun = SpawnEntityFromTable(cls, { origin = spot, angles = QAngle(0, RandomInt(0, 359), 0), spawnflags = NO_RESPAWN });
 	gun.SetPhysVelocity(velocity + Vector(RandomFloat(-1, 1), RandomFloat(-1, 1), 1) * DropSpeed);
 	Spots[gun] <- spot;
+	// Within this very frame someone beside it could use it up.
+	::HyperAk.Spare();
 	if (Starters.find(cls) != null)
 		EntFireByHandle(gun, "Kill", "", StarterLife, null, null);
 	return gun;
@@ -142,7 +144,7 @@ function HyperLoot::OnGameEvent_player_death(params) {
 	local hand = NetProps.GetPropEntity(p, "m_hActiveWeapon");
 	Shed(p, hand);
 	if (hand != null && Keeps(hand))
-		Falling.append({ gun = hand, from = p, until = Time() + 1.0 });
+		Falling.append({ gun = hand, cls = hand.GetClassname(), at = p.GetCenter(), from = p, until = Time() + 1.0 });
 }
 
 function HyperLoot::OnGameEvent_player_disconnect(params) {
@@ -167,13 +169,18 @@ function HyperLoot::Shed(p, hand) {
 function HyperLoot::Swap(now) {
 	for (local i = Falling.len() - 1; i >= 0; i--) {
 		local f = Falling[i];
-		if (f.gun.IsValid() && f.gun.GetOwner() != null && f.gun.GetOwner() == f.from && now < f.until)
+		local held = f.gun.IsValid() ? f.gun.GetOwner() : null;
+		if (held != null && held == f.from && now < f.until)
 			continue;
 		Falling.remove(i);
-		if (!f.gun.IsValid() || f.gun.GetOwner() != null)
+		if (held != null && (held != f.from || held.IsAlive()))
 			continue;
-		Drop(f.gun.GetClassname(), f.gun.GetOrigin(), f.gun.GetPhysVelocity());
-		f.gun.Kill();
+		if (!f.gun.IsValid() || held != null)
+			Drop(f.cls, f.at, Vector(0, 0, 0));
+		else
+			Drop(f.cls, f.gun.GetOrigin(), f.gun.GetPhysVelocity());
+		if (f.gun.IsValid())
+			f.gun.Kill();
 	}
 }
 

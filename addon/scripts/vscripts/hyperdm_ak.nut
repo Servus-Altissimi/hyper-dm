@@ -1,5 +1,6 @@
 const AK_HEAD = 1;
 const AK_ACTIVE = 2;
+const AK_TRIGGER = 8;
 
 // The AK47 of the Half-Life 2 beta, an ordinary gun from the canister. The game holds, reloads and drops it by itself; its shots are made here, since the class
 // it borrows has none. The great guns borrow the same one, see hyperdm_prize.nut.
@@ -34,6 +35,10 @@ const AK_ACTIVE = 2;
 	DrawEvery = 2.0,
 	// How much wider they shoot. Their shots to the head count as any other.
 	BotCone = 0.03,
+
+	// One on the ground cannot be touched while a player who has one is this close, unless a player without is closer. Within the second reach it never can.
+	Near = 130.0,
+	Touch = 70.0,
 
 	Hands = {},
 	DrawAt = 0.0
@@ -196,7 +201,48 @@ function HyperAk::Draw(p, held) {
 		}
 }
 
+function HyperAk::Lying() {
+	local all = [], gun = null;
+	while ((gun = Entities.FindByClassname(gun, Weapon)) != null)
+		if (gun.GetOwner() == null)
+			all.append(gun);
+	return all;
+}
+
+function HyperAk::Has(p) {
+	foreach (w in ::HyperLoot.Weapons(p))
+		if (w.GetClassname() == Weapon)
+			return true;
+	return p == ::HyperPrize.Holder;
+}
+
+// The game takes a second gun of the same name for its ammunition, so whoever has an AK or a great gun would use up any AK they walk over.
+function HyperAk::Spare() {
+	local guns = Lying().filter(@(i, gun) ::HyperPrize.Given.find(gun) == null);
+	if (guns.len() == 0)
+		return;
+	local all = [];
+	foreach (p in ::HyperDM.Players())
+		if (::HyperDM.Playing(p))
+			all.append({ p = p, has = Has(p) });
+	foreach (gun in guns) {
+		local with = Near, without = Near;
+		foreach (one in all) {
+			local far = (gun.GetOrigin() - one.p.GetCenter()).Length();
+			if (one.has && far < with)
+				with = far;
+			else if (!one.has && far < without)
+				without = far;
+		}
+		if (with < Touch || with < without)
+			gun.RemoveSolidFlags(AK_TRIGGER);
+		else
+			gun.AddSolidFlags(AK_TRIGGER);
+	}
+}
+
 function HyperAk::Tick(now) {
+	Spare();
 	local draw = now >= DrawAt;
 	if (draw)
 		DrawAt = now + DrawEvery;

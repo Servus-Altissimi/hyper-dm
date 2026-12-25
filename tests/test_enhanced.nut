@@ -1123,7 +1123,7 @@ Run({
 		local map = ::GetMapName, signs = @() ::T.ents.filter(@(i, e) e.valid && e.cls == "prop_dynamic" && ("targetname" in e.kv) && e.kv.targetname == "hyperdm_sign").len();
 		::HyperSign.Start();
 		Check("none on an unknown map", signs() == 0);
-		::GetMapName <- function() { return "hyper_overwatch5"; };
+		::GetMapName <- function() { return "hyper_overwatch6"; };
 		::HyperSign.Start();
 		::GetMapName <- map;
 		Check("one on overwatch", signs() == 1);

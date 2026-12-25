@@ -5,7 +5,7 @@ enum HyperMask { BRUSH = 16395, SOLID = 33636363, SHOT = 1174421507 }
 
 ::HyperDM <- {
 	Files = [ "hyperdm_bots", "hyperdm_spawn", "hyperdm_feedback", "hyperdm_chat", "hyperdm_clarity", "hyperdm_balance", "hyperdm_look", "hyperdm_windows", "hyperdm_shafts", "hyperdm_showers", "hyperdm_rain", "hyperdm_puddles", "hyperdm_wet", "hyperdm_steps", "hyperdm_fx", "hyperdm_gore", "hyperdm_corpse",
-	          "hyperdm_matter", "hyperdm_grav", "hyperdm_gluon", "hyperdm_props", "hyperdm_motion", "hyperdm_dash", "hyperdm_loot", "hyperdm_tau", "hyperdm_portal", "hyperdm_prize", "hyperdm_ak", "hyperdm_draw", "hyperdm_stick", "hyperdm_through", "hyperdm_supply", "hyperdm_death", "hyperdm_hud", "hyperdm_dials", "hyperdm_win", "hyperdm_sound", "hyperdm_sign", "hyperdm_skins" ],
+	          "hyperdm_matter", "hyperdm_grav", "hyperdm_gluon", "hyperdm_statue", "hyperdm_props", "hyperdm_motion", "hyperdm_dash", "hyperdm_loot", "hyperdm_tau", "hyperdm_portal", "hyperdm_prize", "hyperdm_ak", "hyperdm_draw", "hyperdm_stick", "hyperdm_through", "hyperdm_supply", "hyperdm_death", "hyperdm_hud", "hyperdm_dials", "hyperdm_win", "hyperdm_sound", "hyperdm_sign", "hyperdm_skins" ],
 
 	TickDelay = -1,
 	HudX = -1.0,

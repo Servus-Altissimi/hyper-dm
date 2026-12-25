@@ -2,7 +2,6 @@ const PRIZE_NODRAW = 32;
 const PRIZE_CARRIED = 1;
 const PRIZE_NAME = "hyperdm_great";
 const PRIZE_DUCKING = 2;
-const PRIZE_TRIGGER = 8;
 
 // The one great gun of a match: the tau cannon, the gluon gun, the materializer or the portal gun. The first canister brings it, whoever carries one that kills is marked for everyone,
 // and it stays where they die.
@@ -10,18 +9,16 @@ const PRIZE_TRIGGER = 8;
 	Id = "prize",
 	// The one gun the game has left over that is in every player's weapon menu. It is the AK (hyperdm_ak.nut), and in the hands of the carrier the great gun.
 	Weapon = "weapon_cubemap",
-	// Bots leave the builders alone, and nothing marks who carries one.
+	// Bots leave a builder alone, and nothing marks who carries one.
 	Kinds = {
 		tau = { feature = "HyperTau", model = "models/hyperdm/w_tau2.mdl", view = "models/hyperdm/v_tau2.mdl", skin = "GoldSkin", scale = 1.6, pose = "_shotgun" },
 		gluon = { feature = "HyperGluon", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun" },
-		matter = { feature = "HyperMatter", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun", builder = true },
+		matter = { feature = "HyperMatter", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "GreenSkin", scale = 1.2, pose = "_gravgun" },
 		portal = { feature = "HyperPortal", model = "models/hyperdm/w_portal.mdl", view = "models/hyperdm/v_portal.mdl", skin = "WhiteSkin", scale = 1.6, pose = "_gravgun", builder = true }
 	},
 	Height = 44.0,
 	Reach = 60.0,
 	Beside = 80.0,
-	// An AK on the ground this close to the carrier cannot be touched.
-	Apart = 130.0,
 	Spin = 120.0,
 	// Seconds it waits where it fell before it is back where the canister landed.
 	Stay = 60.0,
@@ -46,6 +43,8 @@ const PRIZE_TRIGGER = 8;
 	Gun = null,
 	ArmAt = 0.0,
 	Handed = false,
+	// Guns the game would not hand over, which lie at the feet of the holder until they touch them.
+	Given = [],
 	Look = { at = 0.0, seen = false, since = null },
 	Posed = { name = "", at = 0.0 },
 	// What a bot had to give up for the great gun, to drop when it loses it.
@@ -195,13 +194,13 @@ function HyperPrize::Arm(p, now) {
 	if (now < ArmAt)
 		return;
 	ArmAt = now + 0.5;
-	// One the game refused to hand over last time lies at their feet.
-	local loose = null;
-	while ((loose = Entities.FindByClassname(loose, cls)) != null)
-		if (Handed && loose.GetOwner() == null && (loose.GetOrigin() - p.GetOrigin()).Length() < Beside)
-			loose.Kill();
 	Handed = true;
+	foreach (gun in Given)
+		if (gun.IsValid() && gun.GetOwner() == null)
+			gun.Kill();
+	local before = ::HyperAk.Lying();
 	Hand(p, cls);
+	Given = ::HyperAk.Lying().filter(@(i, gun) before.find(gun) == null);
 }
 
 // The game puts the leftover gun's own model in hand at every draw.
@@ -354,18 +353,6 @@ function HyperPrize::Glow(p) {
 	}
 }
 
-// The game takes a second gun of the same name for its ammunition, so the carrier would use up an AK by walking over it.
-function HyperPrize::Spare() {
-	local gun = null;
-	while ((gun = Entities.FindByClassname(gun, Weapon)) != null)
-		if (gun.GetOwner() == null) {
-			if (Holder != null && (gun.GetOrigin() - Holder.GetCenter()).Length() < Apart)
-				gun.RemoveSolidFlags(PRIZE_TRIGGER);
-			else
-				gun.AddSolidFlags(PRIZE_TRIGGER);
-		}
-}
-
 function HyperPrize::Tick(now) {
 	if (Holder != null && !::HyperDM.Playing(Holder))
 		Leave(Ground);
@@ -376,7 +363,6 @@ function HyperPrize::Tick(now) {
 	}
 	else if (Item != null)
 		Offer(now);
-	Spare();
 }
 
 function HyperPrize::OnGameEvent_player_death(params) {

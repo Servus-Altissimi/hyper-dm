@@ -1,7 +1,8 @@
 // Keeps the gravity gun off it.
 const NO_PHYSCANNON = 1073741824;
 
-// The materializer, for whoever carries the match's great gun (hyperdm_prize.nut): it lays ribbons of matter to block with and surf on.
+// The materializer, for whoever carries the match's great gun (hyperdm_prize.nut). Its ray turns players into statues (hyperdm_statue.nut); the second trigger lays ribbons of
+// matter to block with and surf on.
 ::HyperMatter <- {
 	Id = "matter",
 
@@ -480,10 +481,12 @@ function HyperMatter::Active(st) {
 }
 
 function HyperMatter::Take(p) {
+	::HyperStatue.Ray.Take(p);
 	StateOf(p).debounce = false;
 }
 
 function HyperMatter::Hush(p) {
+	::HyperStatue.Ray.Hush(p);
 	if (p.IsValid())
 		Forget(p);
 }
@@ -491,14 +494,16 @@ function HyperMatter::Hush(p) {
 function HyperMatter::Carry(p, now, inhand, keys) {
 	local s = StateOf(p);
 	local target = null;
-	if (!inhand || !(keys & HyperKey.ATTACK)) {
+	local building = inhand && (keys & HyperKey.ATTACK2) != 0;
+	local left = ::HyperStatue.Ray.Carry(p, now, inhand && !building, keys);
+	if (!building) {
 		Stop(s);
 		s.debounce = false;
 	}
 	else if (!s.debounce)
 		target = s.mode == "build" ? Extrude(p, s, now) : Begin(p, s, now);
 	Beam(p, s, target);
-	return Free(s) * 100.0 / Pool;
+	return building ? Free(s) * 100.0 / Pool : left;
 }
 
 function HyperMatter::Show(b, stage) {

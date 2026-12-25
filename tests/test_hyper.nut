@@ -15,6 +15,9 @@ local M = getconsttable().HyperMask;
 	::HyperFx.Tracked.clear();
 	::HyperClarity.Marked.clear();
 	::HyperMatter.State.clear();
+	::HyperStatue.Standing.clear();
+	::HyperStatue.Ray.Firing = false;
+	::HyperStatue.Ray.Burnt.clear();
 	::HyperMatter.Blocks.clear();
 	::HyperMatter.Structures.clear();
 	::HyperHud.NextAt = 0.0;
@@ -281,7 +284,7 @@ Run({
 		Carry(p, "matter");
 		Hold(p, "weapon_smg1");
 		AimAt(Vector(300, 0, 0), null, Vector(0, 0, 1));
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		Check("no matter without the gun", Blocks() == 0);
 	},
@@ -290,7 +293,7 @@ Run({
 		local p = MakePlayer(1);
 		Carry(p, "matter");
 		AimAt(Vector(300, 0, 0), null, Vector(0, 0, 1));
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		local s = ::HyperMatter.StateOf(p);
 		Check("first row", Blocks() == 1);
@@ -310,7 +313,7 @@ Run({
 		Carry(p, "matter");
 		p.angles = QAngle(12.04, 0, 0);
 		AimAt(Vector(300, 0, 0), null, Vector(0, 0, 1));
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		local s = ::HyperMatter.StateOf(p);
 		local start = s.prev;
@@ -334,7 +337,7 @@ Run({
 		local s = ::HyperMatter.StateOf(p);
 		Surfer(p, Vector(60, 0, 0));
 		p.angles = QAngle(-20, 0, 0);
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		local rise = s.prev.z / (s.prev.x - 60.0);
 		Check("climbs at the slope limit", fabs(rise - tan(::HyperMatter.UpSlope * 0.0174533)) < 0.01);
@@ -356,7 +359,7 @@ Run({
 			}
 		};
 		p.angles = QAngle(-20, 0, 0);
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		::T.world = null;
 		Check("bends down under a ceiling", s.prev.z < 0.0);
@@ -367,7 +370,7 @@ Run({
 		Carry(p, "matter");
 		local s = ::HyperMatter.StateOf(p);
 		Surfer(p, Vector(400, 0, 0));
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		Check("edge holds until the rider closes in", Blocks() == 1);
 	},
@@ -380,7 +383,7 @@ Run({
 		local first = old.blocks[0].ent;
 		Surfer(p, Vector(60, 0, 0));
 		p.angles = QAngle(-5, 0, 0);
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		Check("oldest row recycled", !first.IsValid());
 		Check("pool kept a reserve", ::HyperMatter.Free(s) >= ::HyperMatter.Reserve - 1);
@@ -393,7 +396,7 @@ Run({
 		local s = ::HyperMatter.StateOf(p);
 		local old = Strip(p, ::HyperMatter.Pool - 1);
 		AimAt(Vector(300, 0, 0), null, Vector(0, 0, 1));
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		Check("oldest melting", old.melting);
 		Check("new row placed", s.mode == "build" && Live(::HyperMatter.Structures[s.structure]) == 1);
@@ -413,7 +416,7 @@ Run({
 		s.dist = 300.0;
 		s.right = Vector(0, -1, 0);
 		p.angles = QAngle(0, 90, 0);
-		p.props.m_nButtons = K.ATTACK;
+		p.props.m_nButtons = K.ATTACK2;
 		Tick();
 		Check("out of matter", s.mode == "none" && s.debounce);
 		Check("click", ::T.sounds.top().sound == ::HyperMatter.Sounds.Empty);
@@ -646,12 +649,10 @@ Run({
 		local P = ::HyperPrize;
 		local bot = MakePlayer(1, 0, 0, 2);
 		bot.bot = true;
-		foreach (kind in [ "matter", "portal" ]) {
-			P.Kind = kind;
-			P.Place(Vector(0, 0, 0));
-			Tick();
-			Check(kind + " left for a person", P.Holder == null && P.Item != null);
-		}
+		P.Kind = "portal";
+		P.Place(Vector(0, 0, 0));
+		Tick();
+		Check("left for a person", P.Holder == null && P.Item != null);
 	},
 
 	every_kind_is_drawn = function() {
@@ -1030,7 +1031,7 @@ Run({
 		local P = ::HyperPrize, C = ::HyperClarity;
 		local p = MakePlayer(1, 0, 0, 2);
 		p.model = "models/police.mdl";
-		foreach (kind, marked in { tau = true, gluon = true, matter = false, portal = false }) {
+		foreach (kind, marked in { tau = true, gluon = true, matter = true, portal = false }) {
 			P.Kind = kind;
 			P.Take(p);
 			P.Carry(p, Time());
@@ -1040,20 +1041,84 @@ Run({
 			P.Eyes.clear();
 		}
 		Check("gluon is teal", C[P.Kinds.gluon.skin] == C.TealSkin);
+		Check("materializer is green", C[P.Kinds.matter.skin] == C.GreenSkin);
 	},
 
-	prize_carrier_leaves_the_ak = function() {
-		local P = ::HyperPrize;
+	nobody_uses_up_an_ak = function() {
+		local A = ::HyperAk;
 		local p = MakePlayer(1, 0, 0, 2);
-		local near = ::HyperLoot.Drop(P.Weapon, p.GetOrigin() + Vector(40, 0, 0), Vector(0, 0, 0));
-		local far = ::HyperLoot.Drop(P.Weapon, p.GetOrigin() + Vector(900, 0, 0), Vector(0, 0, 0));
-		P.Holder = p;
-		P.Spare();
-		Check("out of reach", near.kv.solidflags == 0);
-		Check("others can take it", far.kv.solidflags != 0);
-		P.Holder = null;
-		P.Spare();
-		Check("back", near.kv.solidflags != 0);
+		local other = MakePlayer(2, 900, 0, 3);
+		local near = ::HyperLoot.Drop(A.Weapon, p.GetCenter() + Vector(100, 0, 0), Vector(0, 0, 0));
+		local open = @() near.kv.solidflags != 0;
+		A.Spare();
+		Check("free to take", open());
+		Give(p, A.Weapon);
+		A.Spare();
+		Check("not by one who has one", !open());
+		local fresh = ::HyperLoot.Drop(A.Weapon, p.GetCenter(), Vector(0, 0, 0));
+		Check("not in its first frame", fresh.kv.solidflags == 0);
+		fresh.Kill();
+		other.SetAbsOrigin(p.GetOrigin() + Vector(120, 0, 0));
+		A.Spare();
+		Check("by one who has none and is closer", open());
+		p.SetAbsOrigin(p.GetOrigin() + Vector(60, 0, 0));
+		A.Spare();
+		Check("not with an owner on top of it", !open());
+		p.SetAbsOrigin(Vector(-900, 0, 0));
+		other.SetAbsOrigin(Vector(900, 0, 0));
+		::HyperPrize.Holder = other;
+		near.SetAbsOrigin(other.GetCenter());
+		A.Spare();
+		Check("not by the great gun", !open());
+		::HyperPrize.Given = [ near ];
+		near.kv.solidflags = 8;
+		A.Spare();
+		Check("the great gun itself can be touched", open());
+		::HyperPrize.Given = [];
+	},
+
+	gun_in_hand_is_never_lost = function() {
+		local L = ::HyperLoot;
+		foreach (i, kind in [ "taken away by the game", "never let go" ]) {
+			local p = MakePlayer(i + 1, 0, 0, 2);
+			local gun = Hold(p, ::HyperAk.Weapon);
+			p.alive = false;
+			gun.owner = p;
+			local before = ::HyperAk.Lying().len();
+			Fire("player_death", { userid = i + 1 });
+			if (kind == "taken away by the game")
+				gun.Kill();
+			L.Swap(::T.now + 2.0);
+			Check(kind, ::HyperAk.Lying().len() == before + 1 && !gun.valid);
+		}
+	},
+
+	ray_makes_a_statue = function() {
+		local S = ::HyperStatue;
+		local p = MakePlayer(1, 0, 0, 2);
+		local victim = MakePlayer(2, 300, 0, 3);
+		::T.cvars.mp_teamplay <- true;
+		victim.model = "models/humans/group03/male_02.mdl";
+		Carry(p, "matter");
+		AimAt(Vector(300, 0, 40), victim);
+		p.props.m_nButtons = K.ATTACK;
+		Tick();
+		Tick(0.2);
+		Check("burnt", victim.damage.len() == 1 && victim.damage[0].amount == S.Ray.Damage);
+		Check("weaker than the gluon gun", S.Ray.Damage < ::HyperGluon.Damage && S.Ray.Splash < ::HyperGluon.Splash);
+		Check("the gluon gun is left alone", !::HyperGluon.Firing && ::HyperGluon.Burnt.len() == 0);
+		Check("no matter from the first trigger", Blocks() == 0);
+		victim.alive = false;
+		Fire("player_death", { userid = 2, attacker = 1, weapon = "combine_ball" });
+		Check("statue", S.Standing.len() == 1 && S.Standing[0].ent.kv.model == S.Path + "male_07.mdl");
+		local ent = S.Standing[0].ent;
+		Check("no body", ::HyperCorpse.Bodies.len() == 0);
+		Check("the ray leaves a new one whole", S.New(ent));
+		S.Shatter(ent);
+		Check("broken", S.Standing.len() == 0);
+		p.props.m_nButtons = K.ATTACK2;
+		Tick();
+		Check("second trigger stops the ray", !S.Ray.Firing);
 	},
 
 	prize_survives_a_leaver = function() {
@@ -1783,6 +1848,7 @@ Run({
 		Check("canister fired", Count("env_headcrabcanister") == 1);
 		S.Can.scope.Landed();
 		Check("guns inside", Count("weapon_rpg") == 1 && Count("weapon_crossbow") == 1 && Count("item_healthkit") == 1);
+		Check("two AKs", Count("weapon_cubemap") == 2);
 		local outlined = Count("prop_dynamic_ornament");
 		Check("canister outlined", outlined == 1);
 		S.Can.scope.Landed();

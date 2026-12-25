@@ -12,6 +12,7 @@
 	// Seen by both teams.
 	GoldSkin = 1,
 	WhiteSkin = 2,
+	GreenSkin = 3,
 	TealSkin = 4,
 	// A team mate's line fades from their team's colour to the last one as they lose health.
 	TeamShades = { [2] = [ 26, 115, 255 ], [3] = [ 255, 89, 13 ] },

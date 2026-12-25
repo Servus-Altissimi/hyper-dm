@@ -96,6 +96,8 @@ function HyperGore::OnGameEvent_player_death(params) {
 	local hit = (id in Last) ? delete Last[id] : { dir = Vector(0, 0, 1), health = 0 };
 	if (id in Drips)
 		delete Drips[id];
+	if (::HyperStatue.Make(p))
+		return;
 	local weapon = ("weapon" in params) ? params.weapon : "";
 	// A real ball, not a gun that goes by its icon.
 	if (Dissolves.find(weapon) != null && ::HyperDM.BlamedAt != Time())
