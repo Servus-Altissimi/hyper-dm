@@ -4,16 +4,16 @@ const PRIZE_NAME = "hyperdm_great";
 const PRIZE_DUCKING = 2;
 const PRIZE_TRIGGER = 8;
 
-// The one great gun of a match: the tau cannon, the gluon gun, the materializer or the portal gun. The first canister brings it, whoever carries it is marked for everyone,
+// The one great gun of a match: the tau cannon, the gluon gun, the materializer or the portal gun. The first canister brings it, whoever carries one that kills is marked for everyone,
 // and it stays where they die.
 ::HyperPrize <- {
 	Id = "prize",
 	// The one gun the game has left over that is in every player's weapon menu. It is the AK (hyperdm_ak.nut), and in the hands of the carrier the great gun.
 	Weapon = "weapon_cubemap",
-	// Bots leave the builders alone.
+	// Bots leave the builders alone, and nothing marks who carries one.
 	Kinds = {
 		tau = { feature = "HyperTau", model = "models/hyperdm/w_tau2.mdl", view = "models/hyperdm/v_tau2.mdl", skin = "GoldSkin", scale = 1.6, pose = "_shotgun" },
-		gluon = { feature = "HyperGluon", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "VioletSkin", scale = 1.2, pose = "_gravgun" },
+		gluon = { feature = "HyperGluon", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun" },
 		matter = { feature = "HyperMatter", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun", builder = true },
 		portal = { feature = "HyperPortal", model = "models/hyperdm/w_portal.mdl", view = "models/hyperdm/v_portal.mdl", skin = "WhiteSkin", scale = 1.6, pose = "_gravgun", builder = true }
 	},
@@ -128,7 +128,7 @@ function HyperPrize::Take(p) {
 	Gun = null;
 	ArmAt = 0.0;
 	Handed = false;
-	::HyperClarity.Wanted = p;
+	::HyperClarity.Wanted = "builder" in Kinds[Kind] ? null : p;
 	::HyperClarity.WantedSkin = ::HyperClarity[Kinds[Kind].skin];
 	::HyperDM.Heal(p, 100 - p.GetHealth());
 	::HyperDM.Shield(p, 100);
@@ -301,7 +301,8 @@ function HyperPrize::Stand(p, posed, pose) {
 }
 
 function HyperPrize::Carry(p, now) {
-	Glow(p);
+	if (!("builder" in Kinds[Kind]))
+		Glow(p);
 	if (Gun == null || !Gun.IsValid() || Gun.GetOwner() != p) {
 		Feature().Hush(p);
 		Arm(p, now);
