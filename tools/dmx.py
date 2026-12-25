@@ -53,6 +53,26 @@ def parse(path):
     return elements
 
 
+def rename(path, name):
+    """Gives every element of a type and name the name that name(type, name) returns. Nothing in the file counts bytes, so only the names move."""
+    data = path.read_bytes()
+    at = data.index(b"\n\0") + 2
+    end = lambda at: data.index(b"\0", at)
+    words, at = struct.unpack_from("<H", data, at)[0], at + 2
+    kinds = []
+    for _ in range(words):
+        kinds.append(data[at:end(at)].decode("latin1"))
+        at = end(at) + 1
+    count, at = struct.unpack_from("<i", data, at)[0], at + 4
+    out = [data[:at]]
+    for _ in range(count):
+        kind, old = data[at:at + 2], data[at + 2:end(at + 2)].decode("latin1")
+        after = end(at + 2) + 17
+        out += [kind, name(kinds[struct.unpack("<H", kind)[0]], old).encode("latin1") + b"\0", data[after - 16:after]]
+        at = after
+    path.write_bytes(b"".join(out) + data[at:])
+
+
 def materials(path):
     out = set()
     for element in parse(path):

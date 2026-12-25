@@ -1,12 +1,13 @@
 import re
 import shutil
 import struct
+import tempfile
 import wave
 from pathlib import Path
 
 import numpy as np
 
-from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, order, outline, portal, rays, shader, sign, skins, tau, vtf, world
+from tools import again, ak, corpse, dials, dmx, flares, footprint, gluon, hud, kick, matter, order, outline, portal, rays, shader, sign, skins, tau, vpk, vtf, world
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "run/mmod/e"
@@ -26,6 +27,10 @@ SMALL = re.compile(r"waterspike|watersplash|burning_character|energy_|bloodburst
 
 # Player models carry HL2DM's own animations, so MMod's soldiers stay out.
 SKIP = re.compile(r"models/(combine_|hunter)|materials/(logo|shadereditor|texture_samples|vgui)|effects/shaders|combineeyes|_mod2x|_subrect|v_(gauss|ar3|hand)/|/[vw]_(gauss|egon|ar3)\.|oicw|bugbait|superphys|v_stun|/[^/]*(gauss|egon|airboat)[^/]*$|\.(dx80|sw|xbox)\.vtx$")
+
+EFFECT = "DmeParticleSystemDefinition"
+# Files of effects that nothing here starts. They would only take the place of the game's own.
+IDLE = [f"particles/hl2mmod_{name}.pcf" for name in ("breakables", "burning_fx", "envfire", "explosion_barrel", "explosion_remix", "impacts", "misc", "tracers", "water_effects")]
 
 ALIASES = {
     "hl2mmod/hl2mmod_egonstuff/hl2mmod_egonstuff_tracer_2": "hl2mmod/hl2mmod_tracercombine",
@@ -116,7 +121,7 @@ def copy_mmod():
     for base in ("Art", "Misc"):
         for path in (SOURCES / base).rglob("*"):
             rel = path.relative_to(SOURCES / base).as_posix().lower()
-            if not path.is_file() or not rel.startswith(("materials/", "models/", "particles/hl2mmod")) or SKIP.search(rel):
+            if not path.is_file() or not rel.startswith(("materials/", "models/", "particles/hl2mmod")) or SKIP.search(rel) or rel in IDLE:
                 continue
             out = PACK / rel
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -140,6 +145,23 @@ def muzzles():
 
 def systems():
     return sorted(p.relative_to(PACK).as_posix() for p in (PACK / "particles").glob("*.pcf"))
+
+
+def rename_effects():
+    """Names of our own for effects that share one with the game's. A game keeps the last it read until it closes, on any server."""
+    def names(path):
+        return {e["name"].lower() for e in dmx.parse(path) if e["type"] == EFFECT}
+
+    taken = set()
+    with tempfile.TemporaryDirectory() as folder:
+        for archive in (hud.HL2 / "hl2_misc_dir.vpk", hud.STOCK):
+            for _, body in vpk.read(archive, lambda name: name.startswith("particles/") and name.endswith(".pcf")):
+                path = Path(folder) / "stock.pcf"
+                path.write_bytes(body)
+                taken |= names(path)
+    for pcf in systems():
+        if names(PACK / pcf) & taken:
+            dmx.rename(PACK / pcf, lambda kind, name: f"hyperdm_{name}" if kind == EFFECT and name.lower() in taken else name)
 
 
 def manifest(own=()):
@@ -362,6 +384,7 @@ def build():
     if PACK.exists():
         shutil.rmtree(PACK)
     print(f"copied {copy_mmod()} files from MMod", flush=True)
+    rename_effects()
     muzzles()
     chambers()
     prune()
