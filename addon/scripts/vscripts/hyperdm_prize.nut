@@ -2,6 +2,7 @@ const PRIZE_NODRAW = 32;
 const PRIZE_CARRIED = 1;
 const PRIZE_NAME = "hyperdm_great";
 const PRIZE_DUCKING = 2;
+const PRIZE_TRIGGER = 8;
 
 // The one great gun of a match: the tau cannon, the gluon gun, the materializer or the portal gun. The first canister brings it, whoever carries it is marked for everyone,
 // and it stays where they die.
@@ -19,6 +20,8 @@ const PRIZE_DUCKING = 2;
 	Height = 44.0,
 	Reach = 60.0,
 	Beside = 80.0,
+	// An AK on the ground this close to the carrier cannot be touched.
+	Apart = 130.0,
 	Spin = 120.0,
 	// Seconds it waits where it fell before it is back where the canister landed.
 	Stay = 60.0,
@@ -350,6 +353,18 @@ function HyperPrize::Glow(p) {
 	}
 }
 
+// The game takes a second gun of the same name for its ammunition, so the carrier would use up an AK by walking over it.
+function HyperPrize::Spare() {
+	local gun = null;
+	while ((gun = Entities.FindByClassname(gun, Weapon)) != null)
+		if (gun.GetOwner() == null) {
+			if (Holder != null && (gun.GetOrigin() - Holder.GetCenter()).Length() < Apart)
+				gun.RemoveSolidFlags(PRIZE_TRIGGER);
+			else
+				gun.AddSolidFlags(PRIZE_TRIGGER);
+		}
+}
+
 function HyperPrize::Tick(now) {
 	if (Holder != null && !::HyperDM.Playing(Holder))
 		Leave(Ground);
@@ -360,6 +375,7 @@ function HyperPrize::Tick(now) {
 	}
 	else if (Item != null)
 		Offer(now);
+	Spare();
 }
 
 function HyperPrize::OnGameEvent_player_death(params) {
