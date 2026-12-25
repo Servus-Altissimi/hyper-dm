@@ -1026,6 +1026,20 @@ Run({
 		Check("not dropped", Count(P.Weapon) == before);
 	},
 
+	prize_carrier_leaves_the_ak = function() {
+		local P = ::HyperPrize;
+		local p = MakePlayer(1, 0, 0, 2);
+		local near = ::HyperLoot.Drop(P.Weapon, p.GetOrigin() + Vector(40, 0, 0), Vector(0, 0, 0));
+		local far = ::HyperLoot.Drop(P.Weapon, p.GetOrigin() + Vector(900, 0, 0), Vector(0, 0, 0));
+		P.Holder = p;
+		P.Spare();
+		Check("out of reach", near.kv.solidflags == 0);
+		Check("others can take it", far.kv.solidflags != 0);
+		P.Holder = null;
+		P.Spare();
+		Check("back", near.kv.solidflags != 0);
+	},
+
 	prize_survives_a_leaver = function() {
 		local P = ::HyperPrize;
 		local p = MakePlayer(1, 0, 0, 2);
