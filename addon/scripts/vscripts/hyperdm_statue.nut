@@ -22,6 +22,8 @@ const STATUE_STILL = 72;
 ::HyperStatue.Ray <- {
 	Damage = 26,
 	Splash = 9,
+	Sounds = { Start = "ambient/levels/citadel/portal_beam_shoot2.wav", Run = "ambient/levels/citadel/portal_beam_loop1.wav", Off = "physics/glass/glass_sheet_impact_soft2.wav" },
+	HumAfter = 1.5,
 	Layers = [ { look = "ray", width = 16.0, amount = 190, scroll = 30 }, { look = "plain", width = 1.0, amount = 230 }, { look = "plain", width = 0.8, amount = 180, noise = 3.0 } ],
 
 	Glow = "",
@@ -63,8 +65,9 @@ function HyperStatue::Ray::Burn(p, victim, damage, dir, spot) {
 function HyperStatue::Precache() {
 	foreach (name in Models)
 		PrecacheModel(Path + name + ".mdl");
-	foreach (name, path in Sounds)
-		PrecacheSound(path);
+	foreach (list in [ Sounds, Ray.Sounds ])
+		foreach (name, path in list)
+			PrecacheSound(path);
 }
 
 function HyperStatue::Look(model) {

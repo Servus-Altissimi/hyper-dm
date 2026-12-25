@@ -12,13 +12,13 @@
 	// Seen by both teams.
 	GoldSkin = 1,
 	WhiteSkin = 2,
-	GreenSkin = 3,
 	TealSkin = 4,
 	// A team mate's line fades from their team's colour to the last one as they lose health.
 	TeamShades = { [2] = [ 26, 115, 255 ], [3] = [ 255, 89, 13 ] },
 	HurtShade = [ 255, 0, 0 ],
 	Wanted = null,
 	WantedSkin = 1,
+	WantedTint = null,
 
 	// Below this field of view the game draws the gun in the hands upside down in a corner.
 	ScopeFov = 45,
@@ -67,6 +67,12 @@ function HyperClarity::Shade(team, share) {
 		share = 1.0;
 	local blend = @(i) (HurtShade[i] + (full[i] - HurtShade[i]) * share).tointeger();
 	return blend(0) + " " + blend(1) + " " + blend(2);
+}
+
+// Gives a white line another colour. A game keeps the materials it has loaded, so a new colour in the pack would only show after a restart.
+function HyperClarity::Dye(outline, color) {
+	if (color != null)
+		outline.AcceptInput("Color", color, null, null);
 }
 
 function HyperClarity::Tint(p, entry) {
@@ -127,6 +133,8 @@ function HyperClarity::Mark(p) {
 	NetProps.SetPropInt(drawn.outline, "m_iTeamNum", p.GetTeam());
 	Marked[id] <- { skin = skin, shape = shape, team = p.GetTeam(), outline = drawn.outline, beacon = drawn.beacon, health = -1 };
 	Tint(p, Marked[id]);
+	if (p == Wanted)
+		Dye(drawn.outline, WantedTint);
 }
 
 function HyperClarity::Scope(p, now) {

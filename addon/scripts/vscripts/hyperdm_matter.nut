@@ -494,7 +494,8 @@ function HyperMatter::Hush(p) {
 function HyperMatter::Carry(p, now, inhand, keys) {
 	local s = StateOf(p);
 	local target = null;
-	local building = inhand && (keys & HyperKey.ATTACK2) != 0;
+	// Bots only use the ray.
+	local building = inhand && !IsPlayerABot(p) && (keys & HyperKey.ATTACK2) != 0;
 	local left = ::HyperStatue.Ray.Carry(p, now, inhand && !building, keys);
 	if (!building) {
 		Stop(s);

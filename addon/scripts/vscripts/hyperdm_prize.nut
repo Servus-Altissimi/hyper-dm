@@ -13,7 +13,7 @@ const PRIZE_DUCKING = 2;
 	Kinds = {
 		tau = { feature = "HyperTau", model = "models/hyperdm/w_tau2.mdl", view = "models/hyperdm/v_tau2.mdl", skin = "GoldSkin", scale = 1.6, pose = "_shotgun" },
 		gluon = { feature = "HyperGluon", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun" },
-		matter = { feature = "HyperMatter", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "GreenSkin", scale = 1.2, pose = "_gravgun" },
+		matter = { feature = "HyperMatter", model = "models/weapons/w_physics.mdl", view = "models/weapons/v_superphyscannon.mdl", skin = "WhiteSkin", tint = "77 255 0", scale = 1.2, pose = "_gravgun" },
 		portal = { feature = "HyperPortal", model = "models/hyperdm/w_portal.mdl", view = "models/hyperdm/v_portal.mdl", skin = "WhiteSkin", scale = 1.6, pose = "_gravgun", builder = true }
 	},
 	Height = 44.0,
@@ -101,6 +101,7 @@ function HyperPrize::Place(floor) {
 	gun.SetModelScale(kind.scale, 0.0);
 	local drawn = ::HyperClarity.Frame(gun, Kind, ::HyperClarity[kind.skin]);
 	drawn.outline.SetModelScale(kind.scale, 0.0);
+	::HyperClarity.Dye(drawn.outline, "tint" in kind ? kind.tint : null);
 	Item = { gun = gun, floor = floor, ents = [ gun, drawn.outline, drawn.beacon ], till = Time() + Stay };
 }
 
@@ -129,6 +130,7 @@ function HyperPrize::Take(p) {
 	Handed = false;
 	::HyperClarity.Wanted = "builder" in Kinds[Kind] ? null : p;
 	::HyperClarity.WantedSkin = ::HyperClarity[Kinds[Kind].skin];
+	::HyperClarity.WantedTint = "tint" in Kinds[Kind] ? Kinds[Kind].tint : null;
 	::HyperDM.Heal(p, 100 - p.GetHealth());
 	::HyperDM.Shield(p, 100);
 	Feature().Take(p);
