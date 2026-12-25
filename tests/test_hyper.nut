@@ -1026,6 +1026,22 @@ Run({
 		Check("not dropped", Count(P.Weapon) == before);
 	},
 
+	prize_marks_only_killers = function() {
+		local P = ::HyperPrize, C = ::HyperClarity;
+		local p = MakePlayer(1, 0, 0, 2);
+		p.model = "models/police.mdl";
+		foreach (kind, marked in { tau = true, gluon = true, matter = false, portal = false }) {
+			P.Kind = kind;
+			P.Take(p);
+			P.Carry(p, Time());
+			Check(kind + " outline", (C.Wanted == p) == marked);
+			Check(kind + " eyes", (P.Eyes.len() > 0) == marked);
+			P.Dark();
+			P.Eyes.clear();
+		}
+		Check("gluon is teal", C[P.Kinds.gluon.skin] == C.TealSkin);
+	},
+
 	prize_carrier_leaves_the_ak = function() {
 		local P = ::HyperPrize;
 		local p = MakePlayer(1, 0, 0, 2);
