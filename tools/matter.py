@@ -153,5 +153,5 @@ def build(pack):
         pieces = [(f"matter_splinter{i % SPLINTERS}", (rng.uniform(-4, 4), y, rng.uniform(-10, 10)), 1) for i, y in enumerate(np.linspace(-44, 44, BURST))]
         meshes, skins = slab(look)
         write(models, f"matter{look}", meshes,
-              Box(np.array([RADIUS, WIDTH / 2, STEP / 2 + OVERLAP]), mass=60.0, surface="glass", pieces=pieces, burst=120), skins=skins)
+              Box(np.array([RADIUS, WIDTH / 2, STEP / 2 + OVERLAP]), mass=60.0, surface="glass", pieces=pieces, burst=120, shot=True), skins=skins)
     textures(materials)

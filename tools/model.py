@@ -54,6 +54,8 @@ class Box:
     pieces: list = field(default_factory=list)
     # How hard it throws them outward.
     burst: int = 0
+    # Bullets go by a box of their own, which stays the borrowed one unless this is set.
+    shot: bool = False
 
 
 @cache
@@ -206,6 +208,12 @@ def write_mdl(name, meshes, bones, folders, skins, values, solid):
     kept = text(values)
     struct.pack_into("<3i", data, 308, text(solid.surface), kept if values else 0, len(values) + 1 if values else 0)
     struct.pack_into("<f", data, 328, solid.mass)
+    if solid.shot:
+        root = bones[0]
+        middle, reach = root.turn.T @ (solid.centre - root.spot), np.abs(root.turn.T @ solid.turn) @ solid.half
+        boxes = struct.unpack_from("<i", data, 176)[0]
+        box = boxes + struct.unpack_from("<i", data, boxes + 8)[0]
+        struct.pack_into("<6f", data, box + 8, *(middle - reach), *(middle + reach))
     flags = struct.unpack_from("<I", data, 152)[0]
     if len(bones) > 1:
         struct.pack_into("<I", data, 152, flags & ~STATIC)
