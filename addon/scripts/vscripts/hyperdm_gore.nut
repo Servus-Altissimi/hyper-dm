@@ -2,7 +2,7 @@ const PROP_DEBRIS = 4;
 
 ::HyperGore <- {
 	Id = "gore",
-	Blood = "blood_impact_red_01",
+	Blood = "hyperdm_blood_impact_red_01",
 	BigHit = 40,
 
 	Splats = 8,
