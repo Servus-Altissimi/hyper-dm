@@ -9,7 +9,7 @@
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
 	// As in hyperdm_mapcycle.txt. Players see the place, without hyper_ and the version.
-	Maps = [ "hyper_lockdown4", "hyper_overwatch4", "hyper_powerhouse4", "hyper_resistance4", "hyper_runoff4", "hyper_steamlab4", "hyper_underpass4" ],
+	Maps = [ "hyper_lockdown5", "hyper_overwatch5", "hyper_powerhouse5", "hyper_resistance5", "hyper_runoff5", "hyper_steamlab5", "hyper_underpass5" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,
