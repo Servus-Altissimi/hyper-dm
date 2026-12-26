@@ -1,16 +1,13 @@
-// The stunstick charges on the second trigger and lets go in one heavy swing. Fully charged it also jumps to enemies around the one it hits.
 ::HyperStick <- {
 	Id = "stick",
 	Weapon = "weapon_stunstick",
 	ChargeTime = 1.2,
-	// Below this share it is a swing at nothing, so a tap does not cost a turn.
 	Least = 0.2,
 	Damage = [ 40.0, 120.0 ],
 	Reach = 90.0,
 	Wide = 14.0,
 	Push = 450.0,
 	Lift = 160.0,
-	// A charged swing carries its player along.
 	Lunge = 260.0,
 	PropPush = 700.0,
 	JumpReach = 220.0,
@@ -20,13 +17,10 @@
 
 	Color = "110 190 255",
 	Arc = [ { look = "ray", color = "150 210 255", width = 7.0, amount = 230, life = 0.2, scroll = 30 }, { look = "plain", color = "150 210 255", width = 0.7, amount = 255, life = 0.18 }, { look = "plain", color = "150 210 255", width = 0.5, amount = 220, life = 0.24, noise = 3.0 } ],
-	// From a dull blue to nearly white.
 	Glow = [ [ 40, 90, 200 ], [ 190, 225, 255 ] ],
 	Flare = "sprites/light_glow02.vmt",
-	// Unseen from inside the wearer's own head (tools/pack.py).
 	FarFlare = "sprites/hyperdm_eye.vmt",
 	Size = [ 0.1, 0.34 ],
-	// The head of the stick in the player's own hands.
 	Core = "Sparkrear",
 	CrackleEvery = 0.22,
 	FlickerEvery = 0.06,
@@ -74,7 +68,6 @@ function HyperStick::Halo(material, parent, spot) {
 	return halo;
 }
 
-// The charge as a light, a glow on the stick for its player and one for all others.
 function HyperStick::Flicker(held, share, now) {
 	if (now < held.flicker)
 		return;

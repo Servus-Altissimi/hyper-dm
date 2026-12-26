@@ -11,13 +11,11 @@ from tools import vpk, vtf
 GAME = Path(os.environ.get("HL2DM", Path.home() / "servers/hl2dm"))
 SIDE = 512
 STAIN_SIDE = 1024
-# Grain with fewer waves than this per repeat shows up as a grid on a wall.
 COARSE = 20
 FADE = 0.6
 SHADERS = re.compile(r'^\s*"?(lightmappedgeneric|worldvertextransition)"?\s*$', re.I | re.M)
 KEEP = re.compile(r"^materials/(tools|decals|overlays|effects|glass|dev|models|cable)/")
 
-# scale is how often the detail repeats per repeat of the base texture; below 1 it breaks up the base's own tiling.
 DETAILS = {
     "concrete": dict(texture="stain", scale=0.37, blend=0.9),
     "tile": dict(texture="stain", scale=0.37, blend=0.5),
@@ -33,7 +31,6 @@ SHINE = 1.7
 
 
 def noise(rng, power, stretch=(1.0, 1.0), side=SIDE, low=COARSE):
-    """Tiling noise with a 1/f^power spectrum above low waves per repeat, normalised to unit deviation."""
     f = np.fft.fftfreq(side) * side
     radius = np.hypot(f[None, :] * stretch[0], f[:, None] * stretch[1])
     radius[0, 0] = 1.0
@@ -45,7 +42,6 @@ def noise(rng, power, stretch=(1.0, 1.0), side=SIDE, low=COARSE):
 
 
 def relief(height):
-    """Lights a height map from the upper left, so grain reads as depth."""
     slope = height - np.roll(height, (2, 2), (0, 1))
     return slope / slope.std()
 
@@ -92,7 +88,6 @@ def brighten(match):
 
 
 def sharpen(text):
-    """A world material with our detail layer and stronger reflections, or None when it should stay stock."""
     text = text.replace("\r", "")
     shader = SHADERS.search(text)
     if not shader or re.search(r"\$(translucent|alphatest|decal|selfillum)", text, re.I):

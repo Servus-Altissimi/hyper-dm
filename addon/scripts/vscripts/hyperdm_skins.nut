@@ -1,9 +1,7 @@
-// Hatsune Miku and a grunt of Half-Life among the Combine, Kasane Teto and the Gordon of Half-Life among the rebels. Whoever has not picked a model with !model gets one by chance. The skins come from tools/skins.py.
 ::HyperSkins <- {
 	Id = "skins",
 	Path = "models/",
 	Names = { [HyperTeam.COMBINE] = [ "miku", "hecu" ], [HyperTeam.REBELS] = [ "teto", "gordon" ] },
-	// How often chance brings one of them; the stock models share the rest.
 	Share = 0.01,
 
 	Worn = {}
@@ -36,7 +34,6 @@ function HyperSkins::Draw(p) {
 	return pool[RandomInt(0, pool.len() - stock.len() - 1)];
 }
 
-// The model of a player lasts until they change sides.
 function HyperSkins::Model(p) {
 	local id = p.entindex();
 	local pool = ::HyperChat.ModelsFor(p);
@@ -53,7 +50,6 @@ function HyperSkins::Dress(p) {
 		p.SetModel(model);
 }
 
-// The game puts its own model back a moment after a spawn and on a change of team, so everyone is looked at every tick.
 function HyperSkins::Tick(now) {
 	foreach (p in ::HyperDM.Players())
 		if (::HyperDM.Playing(p))

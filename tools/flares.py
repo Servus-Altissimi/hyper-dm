@@ -1,4 +1,3 @@
-"""The particles of the great guns and of plain shots: sparks, glows and smoke."""
 import numpy as np
 
 from tools import dmx, vtf
@@ -10,7 +9,6 @@ BLUE, PALE = (70, 130, 255, 255), (190, 225, 255, 255)
 ICE = (90, 200, 255, 255)
 ORANGE, GOLD = (255, 120, 30, 255), (255, 215, 140, 255)
 GREY, ASH = (120, 120, 125, 255), (80, 78, 76, 255)
-# The game draws no trails with a SpriteCard, so sparks have a plain material.
 SHADERS = {"gun_spark": ("UnlitGeneric", "$additive"), "gun_glow": ("SpriteCard", "$additive"), "gun_smoke": ("SpriteCard", "$translucent")}
 MATERIAL = """%s
 {
@@ -43,7 +41,6 @@ class Systems:
         return len(self.out) - 1
 
     def system(self, name, material, colors, life, radius, alpha, count=None, rate=None, speed=None, ahead=None, pull=0.0, drag=0.0, trail=None, grow=None, fade=0.3, reach=0.0, children=()):
-        """count particles at once, or rate of them every second. ahead is the slowest and fastest speed in the system's own space, with x forward."""
         starts = [("Position Within Sphere Random", {"distance_max": reach} | ({"speed_min": speed[0], "speed_max": speed[1]} if speed else {})),
                   ("Lifetime Random", {"lifetime_min": life[0], "lifetime_max": life[1]}), ("Radius Random", {"radius_min": radius[0], "radius_max": radius[1]}),
                   ("Alpha Random", {"alpha_min": alpha[0], "alpha_max": alpha[1]}), ("Color Random", {"color1": colors[0], "color2": colors[1]})]

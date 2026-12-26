@@ -24,12 +24,10 @@ const FX_SHADEIN = 64;
 		weapon_ar2 = { effect = "hl2mmod_muzzleflash_npc_ar2", light = "255 215 120", radius = 260 }
 	},
 	MuzzleLife = 0.06,
-	// From tools/flares.py. Shotgun pellets land where the server cannot tell.
 	Smoke = "hyperdm_shot_smoke",
 	Spark = "hyperdm_shot_hit",
 	Scattered = "weapon_shotgun",
 	Reach = 8192.0,
-	// The last two come from tools/rays.py.
 	Rays = { plain = "sprites/laserbeam.vmt", ray = "sprites/hyperdm_beam_ray.vmt", coil = "sprites/hyperdm_beam_coil.vmt" },
 	Narrow = 0.5,
 	FadeIn = 24.0,
@@ -65,7 +63,6 @@ function HyperFx::Flash(origin, color, bright, radius, life) {
 		return;
 	local light = Glow(origin, color, bright, radius);
 	Lights.append(now + life);
-	// A client now and then keeps the light of one that is only removed.
 	EntFireByHandle(light, "TurnOff", "", life, null, null);
 	EntFireByHandle(light, "Kill", "", life + 0.2, null, null);
 }
@@ -128,7 +125,6 @@ function HyperFx::Fired(p, muzzle, cls) {
 	::HyperWet.Shot(p);
 }
 
-// One layer of a beam between two named entities. It starts thin and faint, as the gun is close to the eye.
 function HyperFx::Ray(from, to, layer) {
 	local beam = SpawnEntityFromTable("env_beam", { LightningStart = from, LightningEnd = to, texture = Rays[layer.look], rendercolor = layer.color, renderamt = layer.amount, BoltWidth = layer.width,
 	                                                NoiseAmplitude = "noise" in layer ? layer.noise : 0, TextureScroll = "scroll" in layer ? layer.scroll : 0, life = 0, spawnflags = 1 });
@@ -139,7 +135,6 @@ function HyperFx::Ray(from, to, layer) {
 	return beam;
 }
 
-// Sends a particle effect off along a direction.
 function HyperFx::Burst(effect, origin, dir) {
 	DispatchParticleEffect(effect, origin, Vector(-asin(dir.z) * 57.29578, atan2(dir.y, dir.x) * 57.29578, 0));
 }
@@ -157,7 +152,6 @@ function HyperFx::Muzzle(p, muzzle) {
 	local spot = p.EyePosition() + ang.Forward() * 34 + ang.Left() * 5 - Vector(0, 0, 8);
 	Flash(spot, muzzle.light, 2, muzzle.radius, MuzzleLife);
 	Burst(Smoke, spot, ang.Forward());
-	// A human's own gun already draws its flame from the viewmodel.
 	if (IsPlayerABot(p))
 		DispatchParticleEffect(muzzle.effect, spot, Vector(ang.x, ang.y, ang.z));
 }

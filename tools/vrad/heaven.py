@@ -1,4 +1,3 @@
-"""Paints a sky: the picture the player sees, and the light that falls out of it."""
 import struct
 
 import numpy as np
@@ -7,13 +6,11 @@ from tools import vtf
 from tools.vrad import scene
 
 SIDE = 512
-# Direction of a point on each picture, for s to the right and t up, the way the game draws them.
 SIDES = {"rt": lambda s, t, o: (o, -s, t), "lf": lambda s, t, o: (-o, s, t), "bk": lambda s, t, o: (s, o, t),
          "ft": lambda s, t, o: (-s, -o, t), "up": lambda s, t, o: (-t, -s, o), "dn": lambda s, t, o: (t, -s, -o)}
 
 
 def noise(p, seed):
-    """Smooth noise from 0 to 1 at 2D points."""
     grid = np.random.default_rng(seed).random((256, 256))
     cell = np.floor(p).astype(int)
     f = p - cell
@@ -26,14 +23,12 @@ def noise(p, seed):
 
 
 def cloud(d, seed):
-    """Thickness of the cloud layer, seen on a flat ceiling far above."""
     p = d[..., :2] / (np.maximum(d[..., 2:], 0) + 0.12) * 1.6
     p = p + 0.7 * np.stack([noise(p * 1.7 + 9, seed + 7), noise(p * 1.7 + 31, seed + 8)], -1)
     return sum(noise(p * 2.0 ** k + 17 * k, seed + k) / 2 ** (k + 1) for k in range(6)) / (1 - 1 / 64)
 
 
 def paint(d, top, low, lamp, glow, disk=0.02, cover=0.5, clouds=(0.1, 0.1, 0.1), stars=0.0, seed=1):
-    """Linear colour of the sky in direction d. lamp points at the sun or moon, whose colour is glow."""
     up = d[..., 2:]
     rise = np.clip(up, 0, 1) ** 0.45
     out = np.array(low) * (1 - rise) + np.array(top) * rise
@@ -51,7 +46,6 @@ def paint(d, top, low, lamp, glow, disk=0.02, cover=0.5, clouds=(0.1, 0.1, 0.1),
         out = out + stars * shine.reshape(*d.shape[:-1], 1) * np.clip(up * 4, 0, 1) * (1 - thick)
     disc = np.clip((near - np.cos(disk)) / (1 - np.cos(disk)) * 6, 0, 1)
     lit = np.array(clouds) + np.array(glow) * (0.06 + 0.5 * np.exp((near - 1) * 9))
-    # Thin edges of a cloud glow, its thick middle does not.
     lit = lit * (1.25 - 0.6 * thick)
     out = out + np.array(glow) * halo
     out = out + np.array(glow) * disc * 3
@@ -59,7 +53,6 @@ def paint(d, top, low, lamp, glow, disk=0.02, cover=0.5, clouds=(0.1, 0.1, 0.1),
 
 
 def files(name, look):
-    """The six pictures and their materials, as files of the map."""
     out = {}
     k = (np.arange(SIDE) + 0.5) / SIDE * 2 - 1
     s, t = np.meshgrid(k, -k)
@@ -75,9 +68,7 @@ def files(name, look):
 
 
 def picture(rgb):
-    """A DXT1 texture without mips, clamped at the edges."""
     h, w = rgb.shape[:2]
-    # Clamped both ways, no mips, no detail levels.
     flags = 0x4 | 0x8 | 0x100 | 0x200
     head = struct.pack("<4s3I2HI2H4x3f4xfiBi2BH", b"VTF\0", 7, 2, 80, w, h, flags, 1, 0, 0.1, 0.1, 0.1, 1.0, 13, 1, -1, 0, 0, 1)
     return head.ljust(80, b"\0") + dxt1(rgb)

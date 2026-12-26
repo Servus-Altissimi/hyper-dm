@@ -1,5 +1,3 @@
-// AK47 of the Half-Life 2 beta, and in the hands of its carrier the great gun of the match
-
 WeaponData
 {
 	"printname"			"AK47"

@@ -2,10 +2,8 @@ const TAU_BEAM = 1024;
 const TAU_CHANGE_PITCH = 2;
 const TAU_STOP = 4;
 
-// Half-Life's tau cannon, for whoever carries the match's great gun (hyperdm_prize.nut).
 ::HyperTau <- {
 	Id = "tau",
-	// The game has no kill icon for it; this is the energy ball.
 	Icon = "combine_ball",
 	Cells = 100.0,
 	Refill = 6.0,
@@ -26,11 +24,9 @@ const TAU_STOP = 4;
 	BlastReach = 1.75,
 
 	BeamLife = 0.18,
-	// Each beam is a pale core in a streaked glow. A charged one is wound in two strands that hang in the air for a moment.
 	ShotBeam = [ { look = "ray", color = "255 120 30", width = 9.0, amount = 255, life = 0.25, scroll = 30 }, { look = "plain", color = "255 215 150", width = 0.7, amount = 255, life = 0.14 } ],
 	ChargeBeam = [ { look = "ray", color = "255 110 25", width = 26.0, amount = 255, life = 0.45, scroll = 30 }, { look = "plain", color = "255 235 200", width = 1.6, amount = 255, life = 0.25 },
 	               { look = "coil", color = "255 170 70", width = 11.0, amount = 255, life = 0.7, scroll = 12 }, { look = "plain", color = "255 190 110", width = 0.5, amount = 200, life = 0.35, noise = 2.0 } ],
-	// From tools/flares.py.
 	Effects = { Hit = "hyperdm_tau_hit", Blast = "hyperdm_tau_blast", Muzzle = "hyperdm_tau_muzzle", Charge = "hyperdm_tau_charge" },
 	Coil = null,
 	Light = "255 170 60",
@@ -54,7 +50,6 @@ function HyperTau::Animate(p, name) {
 	local view = NetProps.GetPropEntityArray(p, "m_hViewModel", 0);
 	if (view == null)
 		return;
-	// The client starts an animation only when its number changes, so tools/again.py gives those that repeat a twin.
 	local number = view.LookupSequence(name);
 	if (number == view.GetSequence()) {
 		local twin = view.LookupSequence(name + "_again");
@@ -81,13 +76,11 @@ function HyperTau::Hush(p) {
 	Coil = null;
 }
 
-// The game's own way to stop a sound knows only sound scripts, not files.
 function HyperTau::Silence(p, sound) {
 	if (p != null && p.IsValid())
 		Play(p, sound, 100, TAU_STOP);
 }
 
-// Tells the players only of steps they can hear. Returns the pitch they have now.
 function HyperTau::Hum(p, sound, had, pitch) {
 	pitch -= pitch % 5;
 	if (pitch != had)
@@ -133,7 +126,6 @@ function HyperTau::Ray(from, to, ignore) {
 	return t;
 }
 
-// Where the beam leaves the wall it entered at spot, or null when there is no other side.
 function HyperTau::Exit(spot, dir) {
 	local beyond = Ray(spot + dir * 8, spot + dir * Reach, null);
 	if ("allsolid" in beyond && beyond.allsolid)

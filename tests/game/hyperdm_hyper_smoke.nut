@@ -18,7 +18,6 @@ foreach (p in H.Players())
 HyperSmoke("players " + bots.len(), bots.len() >= 2);
 local a = bots[0];
 local b = bots[1];
-// The first place with open air all round, so that only the matter can be in the way.
 local fwd = Vector(1, 0, 0);
 local spot = null;
 foreach (cls in [ "player", "info_player_*", "weapon_*", "item_*" ]) {

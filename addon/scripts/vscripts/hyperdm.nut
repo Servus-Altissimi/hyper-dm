@@ -28,12 +28,10 @@ function HyperDM::Log(msg) {
 	printl("[HyperDM] " + msg);
 }
 
-// The map without what stands before its first underscore.
 function HyperDM::Place() {
 	return PlaceOf(GetMapName());
 }
 
-// "overwatch" for hyper_overwatch12 and for dm_overwatch.
 function HyperDM::PlaceOf(map) {
 	local at = map.find("_"), end = map.len();
 	while (end > 0 && map[end - 1] >= '0' && map[end - 1] <= '9')
@@ -48,7 +46,6 @@ function HyperDM::Register(feature) {
 		try { feature.Precache(); } catch (e) { Log("precache failed: " + e); }
 }
 
-// What to deal damage with, so that the game's kill feed shows its icon of this name. It stands where the attacker does, as the victim is told where from.
 function HyperDM::Blame(p, name) {
 	if (!(name in Blamed) || !Blamed[name].IsValid()) {
 		Blamed[name] <- SpawnEntityFromTable("info_target", { origin = p.GetCenter() });
@@ -73,9 +70,7 @@ function HyperDM::Tick() {
 	local dt = now - LastTick;
 	LastDelta = (dt <= 0.0 || dt > 0.25) ? 0.015 : dt;
 	LastTick = now;
-	// Nobody comes or goes during a tick.
 	Roster = List();
-	// Kits and chargers heal without telling.
 	foreach (p in Roster)
 		Health[p.entindex()] <- p.GetHealth();
 	foreach (feature in Features)
@@ -91,7 +86,6 @@ function HyperDM::Players() {
 
 function HyperDM::List() {
 	local list = [];
-	// Players have the first entity numbers; searching the map for them costs a slow server its frame.
 	for (local i = 1; i <= MaxClients(); i++) {
 		local p = PlayerInstanceFromIndex(i);
 		if (p != null && p.IsValid())
@@ -166,7 +160,6 @@ function HyperDM::Heal(p, amount) {
 	Health[p.entindex()] <- health;
 }
 
-// More shield, up to what the suit holds.
 function HyperDM::Shield(p, amount) {
 	if (p == null || !p.IsValid() || !p.IsAlive())
 		return;

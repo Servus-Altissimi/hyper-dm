@@ -6,7 +6,6 @@
 	          "Rosenberg", "Colette", "Bubb", "Cubbage", "Alyx", "Breen", "Russell", "Noriko", "Winston", "Leon", "Simmons", "Keller", "Green",
 	          "Cross" ],
 	Difficulty = 1,
-	// Degrees their aim is nudged off, and how often.
 	Sway = 1.2,
 	SwayEvery = 0.2,
 	WaitForHumans = true,
@@ -70,7 +69,6 @@ function HyperBots::Balance(p) {
 	local team = p.GetTeam();
 	if (!::HyperDM.Teamplay() || (team != Combine && team != Rebels) || Lead(team) < 2)
 		return;
-	// The game puts a player back on the team of their model at every spawn.
 	local models = team == Combine ? ::HyperChat.Models.rebels : ::HyperChat.Models.combine;
 	SetFakeClientConVarValue(p, "cl_playermodel", ::HyperChat.ModelPath(models[RandomInt(0, models.len() - 1)]));
 	p.AcceptInput("SetTeam", (team == Combine ? Rebels : Combine).tostring(), null, null);
@@ -90,7 +88,6 @@ function HyperBots::OnGameEvent_player_team(params) {
 		Switched[p.entindex()] <- Time();
 }
 
-// The game kills whoever switches teams, and takes a point for that.
 function HyperBots::OnGameEvent_player_death(params) {
 	local p = ::HyperDM.FromUserid(params.userid);
 	if (p == null || ("attacker" in params && params.attacker != 0 && params.attacker != params.userid))
@@ -129,7 +126,6 @@ function HyperBots::Tick(now) {
 		Unsteady();
 	}
 	if (Quota < Fill && now >= RampAt && (!WaitForHumans || ::HyperDM.Humans() > 0)) {
-		// The bot manager keeps the last map's timer after a map change; a forced add resets it.
 		if (Quota == 0)
 			SendToServerConsole("hl2mp_bot_add");
 		SetQuota(Quota == 0 ? ::HyperDM.Humans() + 1 : Quota + 1);

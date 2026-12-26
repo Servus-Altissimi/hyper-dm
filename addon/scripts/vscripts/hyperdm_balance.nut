@@ -1,12 +1,10 @@
 ::HyperBalance <- {
 	Id = "balance",
 	StickBonus = 10.0,
-	// Shield for a kill.
 	KillShield = 25,
 	RocketSpeed = 900.0,
 	RocketAim = 8192.0,
 	RocketEvery = 0.7,
-	// A gun can fire this soon after it is drawn; the game waits for the whole animation.
 	DrawTime = 0.25,
 
 	Rockets = {},
@@ -26,7 +24,6 @@ function HyperBalance::Aim(rocket) {
 	return way;
 }
 
-// The launcher waits for its rocket to land and then plays a long reload, unless the two forget each other.
 function HyperBalance::Release(rocket, now) {
 	local owner = rocket.GetOwner();
 	local gun = owner == null || !owner.IsPlayer() ? null : NetProps.GetPropEntity(owner, "m_hActiveWeapon");
@@ -56,7 +53,6 @@ function HyperBalance::QuickDraw(p, now) {
 	foreach (other, _ in clone Waits)
 		if (!other.IsValid())
 			delete Waits[other];
-	// Putting a gun away and drawing it again does not skip the wait after its last shot.
 	local at = now + DrawTime;
 	if (gun in Waits && Waits[gun] > at)
 		at = Waits[gun];
@@ -65,7 +61,6 @@ function HyperBalance::QuickDraw(p, now) {
 	Hurry(gun, "m_flNextSecondaryAttack", at);
 }
 
-// The game steers rockets to the laser dot, so their course is set again every tick.
 function HyperBalance::Tick(now) {
 	foreach (p in ::HyperDM.Players())
 		if (!IsPlayerABot(p))
@@ -84,7 +79,6 @@ function HyperBalance::Tick(now) {
 	}
 }
 
-// Only its own blow: a charged swing deals shock damage.
 function HyperBalance::OnScriptHook_OnTakeDamage(params) {
 	local by = params.attacker;
 	if (params.damage_type != HyperDmg.CLUB || by == null || !by.IsPlayer() || !params.const_entity.IsPlayer())

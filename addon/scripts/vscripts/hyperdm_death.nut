@@ -12,17 +12,14 @@ const MAP_FOG = "hyperdm_map_fog";
 	Dead = {}
 }
 
-// Only the player who died gets the blackout.
 function HyperDeath::Fog(p, name) {
 	p.AcceptInput("SetFogController", name, null, null);
 }
 
-// A map without fog gets a clear one, which also keeps the game from giving the dark one to everybody.
 function HyperDeath::MapFog() {
 	local fog = null;
 	while ((fog = Entities.FindByClassname(fog, "env_fog_controller")) != null)
 		if (fog.GetName() != DEATH_FOG) {
-			// A player can only be given a fog that has a name.
 			if (fog.GetName() == "")
 				fog.KeyValueFromString("targetname", MAP_FOG);
 			return fog.GetName();
@@ -31,7 +28,6 @@ function HyperDeath::MapFog() {
 	return MAP_FOG;
 }
 
-// The game's red death screen belongs to the health part of the HUD.
 function HyperDeath::Hide(p, on) {
 	local hidden = NetProps.GetPropInt(p, "m_Local.m_iHideHUD");
 	NetProps.SetPropInt(p, "m_Local.m_iHideHUD", on ? hidden | HIDE_HEALTH : hidden & ~HIDE_HEALTH);
@@ -70,7 +66,6 @@ function HyperDeath::OnGameEvent_player_spawn(params) {
 		Clear(p);
 }
 
-// Spectators do not spawn, so they would stay in the dark.
 function HyperDeath::Tick(now) {
 	foreach (id, _ in clone Dead) {
 		local p = EntIndexToHScript(id);

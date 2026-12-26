@@ -1,4 +1,3 @@
-"""Reflections: the map's cubemaps, seen again in the new light."""
 import struct
 
 import numpy as np
@@ -7,10 +6,8 @@ from tools import vtf
 from tools.vrad import bsp as b
 from tools.vrad import scene
 
-# Forward, right and up of each picture, then the quarter turns that lay it down the way the game stores it, mirrored.
 VIEWS = [((1, 0, 0), (0, -1, 0), (0, 0, 1), 3), ((-1, 0, 0), (0, 1, 0), (0, 0, 1), 1), ((0, 1, 0), (1, 0, 0), (0, 0, 1), 2),
          ((0, -1, 0), (-1, 0, 0), (0, 0, 1), 0), ((0, 0, 1), (1, 0, 0), (0, -1, 0), 2), ((0, 0, -1), (1, 0, 0), (0, 1, 0), 0)]
-# The game's own cubemaps are this much darker than what stands around them.
 DIM = 0.7
 FLOATS = 24
 
@@ -25,7 +22,6 @@ def cameras(at, side):
 
 
 def shoot(bsp, pak, name, see):
-    """New bodies for the cubemap textures of the map. see(cameras) returns pictures."""
     spots = bsp.array(b.CUBEMAPS, b.CUBEMAP)["at"]
     folder, out = f"materials/maps/{name}/", {}
     middle = spots[np.linalg.norm(spots - np.median(spots, 0), axis=1).argmin()] if len(spots) else None
@@ -49,7 +45,6 @@ def fill(old, sides):
     if start != struct.unpack_from("<I", old, 12)[0]:
         count = 6
         start = len(old) - count * sum(vtf.mip_size(kind, *s) for s in sizes)
-    # The seventh picture is a leftover of old cards.
     levels = [np.array([*sides, sides[4]][:count])]
     while levels[0].shape[1] > w:
         levels = [half(levels[0])]

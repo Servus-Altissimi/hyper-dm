@@ -1,4 +1,3 @@
-"""The tau cannon of Raising the Bar: Redux, from its official Garry's Mod port, held by the game's own hands."""
 import shutil
 import struct
 from pathlib import Path
@@ -17,7 +16,6 @@ SKINS = SOURCE / "materials/models/rtbr/weapons/tau"
 FOLDER = "materials/models/hyperdm/tau2"
 HANDS = "models/weapons/v_hands"
 SEQUENCE = 212
-# The names that hyperdm_tau.nut starts.
 NAMES = {"charged_fire": "fire2", "shake": "spinup"}
 DETAIL = [(7000, 0.0), (3500, 12.0), (1500, 25.0), (700, 45.0), (400, 70.0)]
 SIDES = {"taucannon": 1024, "taucannon_n": 1024, "taucannon_illum": 512}
@@ -39,7 +37,6 @@ SKIN = '''"VertexLitGeneric"
 
 
 def hands(header):
-    """The game's hands, hung on this model's bones. The bones take the resting pose of the hands, whose axes the animations are made for."""
     files = dict(vpk.read(HL2 / "hl2_misc_dir.vpk", lambda path: path.startswith(f"{HANDS}.")))
     mdl = files[f"{HANDS}.mdl"]
     mesh, = read_meshes(mdl, files[f"{HANDS}.vvd"], files[f"{HANDS}.dx90.vtx"], 0)
@@ -54,7 +51,6 @@ def hands(header):
 
 
 def silence(header):
-    """Renames the sequences, and drops their events: they call for sounds and sparks that players do not have."""
     count, start = header.get("2i", 188)
     for at in range(start, start + count * SEQUENCE, SEQUENCE):
         name = text_at(header.source, at + header.get("i", at + 4)[0])
@@ -93,7 +89,6 @@ def build(pack):
     for name, side in SIDES.items():
         shutil.copyfile(SKINS / f"{name}.vtf", folder / f"{name}.vtf")
         vtf.shrink(folder / f"{name}.vtf", side)
-        # The normal map keeps its shine there; the others have nothing in it.
         if name != "taucannon_n":
             vtf.drop_alpha(folder / f"{name}.vtf")
     (folder / "taucannon.vmt").write_text(SKIN)

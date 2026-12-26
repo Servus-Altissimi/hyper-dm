@@ -14,31 +14,17 @@ SHAPES = {
     "police": "models/police",
     "canister": "models/props_combine/headcrabcannister01b",
 }
-# Skin order; hyperdm_clarity.nut picks a skin by this index.
-# The ally line is white, and the server tints it by health.
-# Violet is green by now: the models players already have go by the name.
 SKINS = {"ally": (1.0, 1.0, 1.0), "gold": (1.0, 0.8, 0.0), "white": (1.0, 1.0, 1.0), "violet": (0.3, 1.0, 0.0), "teal": (0.1, 1.0, 0.7)}
-# Seen by both teams, and in plain view as well.
 OPEN = ("gold", "white", "violet", "teal")
-# The great guns, and the pack's model that the outline follows; the others come from the game and from build().
 GUNS = {"tau": "w_tau2", "gluon": "w_gluon", "portal": None, "matter": None}
 THINGS = ("canister", *GUNS)
-# Also in hyperdm_clarity.nut. Players keep what they once downloaded, so changed shapes need a new name.
 SHAPE = "outline2_"
-# The pack's own player models, from skins.py.
 SKINNED = ("teto", "miku", "gordon", "hecu")
-# LineBands in hyperdm_clarity.nut is the number of these.
-# (distance it starts at, units the line sticks out, model detail), so the line stays about as thick on screen.
-# The first starts far enough out to hide your own outline in first person.
 BANDS = [(100, 0.5, 2), (450, 1.5, 4), (900, 2.8, 4), (1800, 5.0, 4)]
 FAR = 100000
-# (distance it starts at, units, detail) of the layer that wipes the line off whatever is in view. It sticks out
-# further than the line, so a player's own weapon does not count as cover.
 ERASERS = [(100, 6.0, 4), (900, 9.0, 5)]
-# How far that layer reaches around the hands, to cover the weapon they hold.
 GRIP = 18.0
 MASK_LOD = 2
-# Render bounds wide enough to reach a leaf the viewer can see from anywhere on the map.
 REACH = 8192.0
 EIGHT_BIT_ALPHA = 0x2000
 BODY_PART, MODEL, MESH, TEXTURE = 16, 148, 116, 64
@@ -48,7 +34,6 @@ VTX_LOD, VTX_MESH, VTX_GROUP, VTX_STRIP, VTX_VERTEX, VTX_BONE = 12, 9, 25, 27, 9
 
 
 def proxies(frame, near, far, team_only):
-    """Shows the texture's second frame to those who may see it between near and far, and its empty first one otherwise."""
     match = '"PlayerTeamMatch" { "resultVar" "$mate" }' if team_only else ""
     return f'''	"$away" "0.0"
 	"$near" "{near / 100:.2f}"
@@ -80,10 +65,6 @@ def ring(color, near, far, team_only):
 
 
 def repaint(near, far, team_only, through_walls):
-    """Paints the picture from before the ring back: over the whole body, or only where the player is in view.
-
-    Even "$ignorez" "0" turns the flag on, so it is left out.
-    """
     return f'''"Refract"
 {{
 	"$normalmap" "hyperdm/outline_flat"
@@ -100,7 +81,6 @@ def repaint(near, far, team_only, through_walls):
 
 
 def texture(color):
-    """A flat 4x4 colour with all three mips, in two frames: transparent, then solid."""
     head = struct.pack("<4s3I2HI2H4x3f4xfIBIBBH", b"VTF\0", 7, 2, 80, 4, 4, EIGHT_BIT_ALPHA, 2, 0,
                        *(c / 255 for c in color), 1.0, 12, 3, 0xFFFFFFFF, 0, 0, 1)
     pixel = bytes(reversed(color))
@@ -108,7 +88,6 @@ def texture(color):
 
 
 def lod_vertices(vvd, lod):
-    """One LOD's vertices and tangents, in mesh order."""
     count, table, start, tangents = struct.unpack_from("<4i", vvd, 48)
     total = struct.unpack_from("<8i", vvd, 16)[lod]
     points, tans = [], []
@@ -120,12 +99,10 @@ def lod_vertices(vvd, lod):
 
 
 def cell(point):
-    """The 3 unit cube a vertex sits in."""
     return tuple(int(c // 3) for c in struct.unpack_from("<3f", point, 16))
 
 
 def hand_cells(mdl, vvd):
-    """Where the hands are. Low detail bodies hang them on the forearm bones, so the full body is asked."""
     count, at = struct.unpack_from("<2i", mdl, 156)
     hands = set()
     for i in range(count):
@@ -137,7 +114,6 @@ def hand_cells(mdl, vvd):
 
 
 def fatten(points, width, hands=()):
-    """Pushes the surface out as one skin: vertices that share a spot share a normal, so hard edges cannot split."""
     normals = defaultdict(set)
     grips = set()
     for p in points:
@@ -151,14 +127,11 @@ def fatten(points, width, hands=()):
         length = sum(c * c for c in total) ** 0.5 or 1.0
         reach = GRIP if spot in grips else width
         x, y, z = (a + b / length * reach for a, b in zip(struct.unpack("<3f", spot), total))
-        # Kept above the soles, or the floor would hide the eraser under the feet.
         out[spot] = struct.pack("<3f", x, y, max(z, floor))
     return [p[:16] + out[p[16:28]] + p[28:] for p in points]
 
 
 class Copies:
-    """The meshes of the new model: the rings, the mask, then the erasers of a player."""
-
     def __init__(self, mdl, vvd, erase):
         self.points, self.tangents = [], []
         self.sizes = []
@@ -175,7 +148,6 @@ class Copies:
         self.all = [*rings, mask, *(self.add(vvd, lod, width, hands) for _, width, lod in ERASERS if erase)]
 
     def add(self, vvd, lod, width, hands=()):
-        """Returns (lod, layout), where layout[part][model][mesh] is (first vertex, count, new id of each old vertex)."""
         lod = min(lod, struct.unpack_from("<i", vvd, 12)[0] - 1)
         points, tans = lod_vertices(vvd, lod)
         if width:
@@ -188,7 +160,6 @@ class Copies:
                 for size in model_sizes:
                     first, ids, seen = len(self.points), [], {}
                     for k in range(at, at + size[lod]):
-                        # No layer needs texture coordinates, so the seams collapse.
                         key = points[k][:28]
                         if key not in seen:
                             seen[key] = len(self.points) - first
@@ -321,14 +292,12 @@ def write_group(vtx, out, copy, old, new, ids):
 
 
 def skin_materials(skin):
-    """The material of each copy, in the order of Copies.all. The open ones keep their line in plain view."""
     seen = skin in OPEN
     return [*(f"outline_{skin}{i}" for i in range(len(BANDS))), "outline_mask_open" if seen else "outline_mask",
             *("outline_none" if seen else f"outline_eraser{i}" for i in range(len(ERASERS)))]
 
 
 def spans(layers):
-    """(near, far) of each layer: it ends where the next one starts."""
     starts = [layer[0] for layer in layers]
     return enumerate(zip(starts, [*starts[1:], FAR]))
 

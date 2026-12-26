@@ -76,7 +76,6 @@ function HyperGore::OnGameEvent_player_hurt(params) {
 		dir = Vector(0, 0, 1);
 	local id = p.entindex();
 	local before = (id in Last) ? Last[id].at : -1.0;
-	// The event stops at zero; the entity still holds how far below it the hit went.
 	Last[id] <- { dir = dir, health = p.GetHealth(), at = before };
 	Burst(spot + dir * 6, dir);
 	if (damage >= BigHit || params.health <= 0)
@@ -99,7 +98,6 @@ function HyperGore::OnGameEvent_player_death(params) {
 	if (::HyperStatue.Make(p))
 		return;
 	local weapon = ("weapon" in params) ? params.weapon : "";
-	// A real ball, not a gun that goes by its icon.
 	if (Dissolves.find(weapon) != null && ::HyperDM.BlamedAt != Time())
 		return;
 	local spot = p.GetCenter() + Vector(0, 0, 12);

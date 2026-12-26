@@ -1,13 +1,9 @@
-"""Takes triangles out of a mesh. Every corner that stays is one of the old ones, so its skin and bones stay right."""
 import heapq
 
 import numpy as np
 
-# How much the edge of a surface and the seam of a skin count against leaving their line.
 RIM, SEAM = 10.0, 2.0
-# How much a change of shading counts.
 SHADE = 0.002
-# A triangle may turn this far (a cosine) before the change counts as a fold.
 FOLD = 0.2
 
 
@@ -24,7 +20,6 @@ def dot(a, b):
 
 
 def plane(normal, spot, weight):
-    """The squared distance to a plane as ten numbers."""
     x, y, z = normal
     d = -dot(normal, spot)
     return [weight * n for n in (x * x, x * y, x * z, x * d, y * y, y * z, y * d, z * z, z * d, d * d)]
@@ -38,7 +33,6 @@ def error(q, spot):
 class Net:
     def __init__(self, spots, normals, marks, faces, worth):
         ids = {}
-        # Corners on one spot move together; those that also share a place on the skin are one corner.
         self.home = [ids.setdefault(tuple(np.round(p, 3)), len(ids)) for p in spots]
         self.spots = [None] * len(ids)
         for v, h in enumerate(self.home):
@@ -46,7 +40,6 @@ class Net:
         same = {}
         twin = []
         for v, (h, mark) in enumerate(zip(self.home, marks)):
-            # The two sides of cloth share their spots and their skin, but not their light.
             others = same.setdefault((h, *np.round(mark, 4)), [])
             other = next((o for o in others if normals[o] @ normals[v] > 0), v)
             if other == v:
@@ -103,7 +96,6 @@ class Net:
         heapq.heappush(self.heap, (cost, a, b, self.age[a], self.age[b]))
 
     def corners(self, a, b):
-        """Which corner at b takes over from each corner at a, or None when the skin would tear."""
         swap = {}
         for f in self.around[a] & self.around[b]:
             face = self.faces[f]
@@ -153,6 +145,5 @@ class Net:
 
 
 def levels(spots, normals, marks, faces, worth, counts):
-    """The faces at each number of triangles in counts, largest first. worth says how much each corner matters."""
     net = Net(spots, normals, marks, faces, worth)
     return [net.thin(count) for count in counts]

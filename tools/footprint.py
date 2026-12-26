@@ -1,7 +1,3 @@
-"""The wet print of a boot, drawn on the floor as a sprite.
-
-    python3 -m tools.footprint         write it into run/pack
-"""
 import numpy as np
 
 from tools import vtf
@@ -19,7 +15,6 @@ MATERIAL = """Sprite
 
 
 def shape():
-    """A sole with a waist and a heel apart from it, with a few bars across."""
     y, x = np.meshgrid(np.linspace(-1, 1, TALL), np.linspace(-1, 1, WIDE), indexing="ij")
     sole, heel = np.hypot(x / 0.72, (y + 0.32) / 0.6), np.hypot(x / 0.56, (y - 0.66) / 0.28)
     wet = np.clip((1 - np.minimum(sole, heel)) * 6, 0, 1)

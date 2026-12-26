@@ -1,17 +1,14 @@
-"""Large stains and streaks in the baked light of walls and floors, so that repeats of a picture do not look alike."""
 import numpy as np
 from scipy import ndimage
 
 from tools.vrad import bsp as b
 
 SIDE = 64
-# Units from one blotch to the next, up walls and along the floor, and how much of the light each layer takes at most.
 LAYERS = [((420, 420, 520), 0.26), ((150, 150, 210), 0.16), ((70, 70, 460), 0.12)]
 CUBES = [ndimage.gaussian_filter(np.random.default_rng(i).standard_normal((SIDE,) * 3), 0.6, mode="wrap") for i in range(len(LAYERS))]
 
 
 def dirt(points):
-    """How much light is left at each point, from about half to all of it."""
     left = np.ones(len(points))
     for cube, (size, most) in zip(CUBES, LAYERS):
         level = ndimage.map_coordinates(cube, (points / size).T, order=1, mode="grid-wrap") / cube.std()
@@ -20,7 +17,6 @@ def dirt(points):
 
 
 def stain(bsp):
-    """Dims the light of every flat surface but the sky and water, in place. LDR and HDR light are the same here."""
     faces, tex, planes = bsp.array(b.FACES_HDR, b.FACE), bsp.array(b.TEXINFO, b.TEX), bsp.array(b.PLANES, b.PLANE)
     light = np.frombuffer(bsp.lumps[b.LIGHTING_HDR], np.uint8).reshape(-1, 4).copy()
     done = np.zeros(len(light), bool)

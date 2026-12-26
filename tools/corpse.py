@@ -1,5 +1,3 @@
-"""Builds the bodies the gravity gun holds: limp models that the client animates, and the pieces they break into."""
-
 from collections import defaultdict
 from pathlib import PurePosixPath
 
@@ -11,19 +9,15 @@ from tools.outline import HL2, SKINNED
 
 PLAYERS = ([f"models/humans/group03/male_0{i}" for i in range(1, 10)] + [f"models/humans/group03/female_0{i}" for i in (1, 2, 3, 4, 6, 7)]
            + ["models/combine_soldier", "models/combine_soldier_prisonguard", "models/combine_super_soldier", "models/police"])
-# Citizens wear the same clothes, so they share everything below the neck.
 SHARED = {"male_": "male_07", "female_": "female_02"}
 BODY_LOD, PIECE_LOD = 3, 3
-# The pack's own player models have more to lose.
 SKINNED_LOD = 2
 FADE = 10
 
-# The limp skeleton hangs from the chest. Each bone takes over the stock bones that start with one of these names.
 ORDER = ["Chest", "Hips", "Head", "L_Arm", "L_Fore", "R_Arm", "R_Fore", "L_Thigh", "L_Shin", "R_Thigh", "R_Shin"]
 TAKES = {"Head1": "Head", "Neck": "Head", "L_UpperArm": "L_Arm", "L_Forearm": "L_Fore", "R_UpperArm": "R_Arm", "R_Forearm": "R_Fore",
          "L_Thigh": "L_Thigh", "L_Calf": "L_Shin", "R_Thigh": "R_Thigh", "R_Calf": "R_Shin", "Spine2": "Chest", "Spine4": "Chest",
          "Spine1": "Chest", "Spine": "Hips", "Pelvis": "Hips"}
-# (parent, joint, stock bone or point it reaches to, stiffness, damping, bend)
 JOINTS = {
     "Hips": ("Chest", "Spine1", "Pelvis", 90.0, 5.0, 0.6),
     "Head": ("Chest", "Neck1", (0, 0, 14), 6.0, 3.0, 1.0),
@@ -40,10 +34,7 @@ PULL = 700.0
 PIECES = {"head": ["Head"], "torso": ["Chest", "Hips"], "larm": ["L_Arm", "L_Fore"], "rarm": ["R_Arm", "R_Fore"],
           "lleg": ["L_Thigh", "L_Shin"], "rleg": ["R_Thigh", "R_Shin"]}
 MASS = {"head": 5.0, "torso": 30.0, "larm": 4.0, "rarm": 4.0, "lleg": 10.0, "rleg": 10.0}
-# A body on its back: half its thickness, width and length, and how far below the chest its middle is.
-# The gravity gun refuses anything made of plain flesh.
 BODY = Box(np.array([6.0, 13.0, 20.0]), np.array([0.0, 0.0, -8.0]), mass=60.0, surface="armorflesh")
-# The hands hold the body upright, facing the player.
 CARRY = '"physgun_interactions"\n{\n"preferred_carryangles" "0 180 0"\n}\n'
 
 FLESH = '''"VertexLitGeneric"
@@ -65,7 +56,6 @@ EYE = '''"VertexLitGeneric"
 	"$surfaceprop" "flesh"
 }
 '''
-# Stock models face along -y, ours along x.
 FACE = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], float)
 
 
@@ -74,7 +64,6 @@ def short(path):
 
 
 def along(way):
-    """Axes with z pointing along way."""
     z = way / np.linalg.norm(way)
     x = np.cross((0, 1, 0) if abs(z[1]) < 0.9 else (1, 0, 0), z)
     x /= np.linalg.norm(x)
@@ -82,8 +71,6 @@ def along(way):
 
 
 class Body:
-    """A stock player model, turned to face x, with its chest at the origin and its bones traded for the limp ones."""
-
     def __init__(self, mdl, vvd, vtx):
         self.files = vvd, vtx
         self.mdl = mdl
@@ -121,14 +108,12 @@ class Body:
                 total = sum(share for _, share in top)
                 weights.append([(bone, share / total) for bone, share in top])
             tangents = np.concatenate([mesh.tangents[:, :3] @ FACE.T, mesh.tangents[:, 3:]], 1)
-            # The eye shader needs more than a copied mesh can give it.
             out.append(Mesh("corpse_eye" if "eyeball" in name else mesh.material, (mesh.spots - self.chest) @ FACE.T, mesh.normals @ FACE.T,
                             mesh.marks, mesh.faces, weights, tangents))
         return out
 
 
 def merge(meshes):
-    """One mesh for each material."""
     groups = defaultdict(list)
     for mesh in meshes:
         groups[mesh.material].append(mesh)
@@ -143,7 +128,6 @@ def merge(meshes):
 
 
 def clip(mesh, inside):
-    """The part of a mesh where inside is above a half, cut straight through its triangles. Returns (mesh, edges of the cut)."""
     rows = np.concatenate([mesh.spots, mesh.normals, mesh.marks, mesh.tangents], 1)
     points, ids, faces, seam = [], {}, [], []
 
@@ -176,7 +160,6 @@ def clip(mesh, inside):
 
 
 def largest(meshes):
-    """Drops the scraps of coat and belt that a cut leaves hanging near a limb."""
     group = {}
 
     def find(key):
@@ -200,7 +183,6 @@ def largest(meshes):
 
 
 def cap(seams, centre):
-    """Raw flesh over the holes a cut leaves."""
     links = defaultdict(set)
     for a, b in seams:
         if a != b:
@@ -238,7 +220,6 @@ def cap(seams, centre):
 
 
 def cut(meshes, part):
-    """One piece, closed with flesh, around its own middle. Returns (meshes, middle)."""
     mine = {ORDER.index(name) for name in PIECES[part]}
     out, seams = [], []
     for mesh in meshes:
@@ -259,7 +240,6 @@ def cut(meshes, part):
 
 
 def hull(meshes, body, part):
-    """A box along the limb, a little inside its skin so it lies flat on the floor."""
     spots = np.concatenate([mesh.spots for mesh in meshes])
     turn = np.eye(3)
     if part not in ("head", "torso"):

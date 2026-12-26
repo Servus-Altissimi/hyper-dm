@@ -1,11 +1,8 @@
-// Small Machine Gun 1
-
 WeaponData
 {
-	// Weapon data is loaded by both the Game and Client DLLs.
 	"printname"	"#HL2_SMG1"
 	"viewmodel"				"models/weapons/v_smg1.mdl"
-	"playermodel"			"models/weapons/w_smg1.mdl"	//FIXME: 
+	"playermodel"			"models/weapons/w_smg1.mdl"
 	"anim_prefix"			"smg2"
 	"bucket"				"2"
 	"bucket_position"		"0"
@@ -23,7 +20,6 @@ WeaponData
 	"item_flags"			"0"
 	"damage"			"11"
 
-	// Sounds for the weapon. There is a max of 16 sounds per category (i.e. max 16 "single_shot" sounds)
 	SoundData
 	{
 		"reload"			"Weapon_SMG1.Reload"
@@ -37,7 +33,6 @@ WeaponData
 		"burst"				"Weapon_SMG1.Burst"
 	}
 
-	// Weapon Sprite data is loaded by the Client DLL.
 	TextureData
 	{
 		"weapon"

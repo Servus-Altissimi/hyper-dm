@@ -1,4 +1,3 @@
-"""Turns a compiled map into what bake.cpp reads, and puts the baked light back in the map."""
 import math
 import re
 import struct
@@ -15,7 +14,6 @@ WIDEST = 32
 AXES = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], np.float32)
 BUMPS = np.array([[math.sqrt(2 / 3), 0, math.sqrt(1 / 3)], [-math.sqrt(1 / 6), math.sqrt(1 / 2), math.sqrt(1 / 3)],
                   [-math.sqrt(1 / 6), -math.sqrt(1 / 2), math.sqrt(1 / 3)]])
-# Brush entities that stay where they are. Doors and glass throw no baked shadow.
 FIXED = ("func_brush", "func_wall", "func_lod")
 
 MATERIAL = np.dtype([("flags", "<i4"), ("tex", "<i4"), ("w", "<i4"), ("h", "<i4"), ("rgb", "<3f4"), ("glow", "<f4")])
@@ -29,7 +27,6 @@ def unit(v):
 
 
 def turn(angles):
-    """Rows are forward, left and up of pitch, yaw and roll."""
     p, y, r = np.radians(np.asarray(angles, float))
     sp, cp, sy, cy, sr, cr = np.sin(p), np.cos(p), np.sin(y), np.cos(y), np.sin(r), np.cos(r)
     return np.array([[cp * cy, cp * sy, -sp], [sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp], [cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp]])
@@ -47,7 +44,6 @@ def write(path, arrays):
 
 
 def refine(bsp, luxel):
-    """Gives flat faces a finer light grid, down to luxel units, as far as the game's largest face allows."""
     faces, tex = bsp.array(b.FACES, b.FACE), list(bsp.array(b.TEXINFO, b.TEX))
     edges, surf, verts = bsp.array(b.EDGES, "<2u2"), bsp.array(b.SURFEDGES, "<i4"), bsp.array(b.VERTS, "<3f4")
     made = {}
@@ -101,7 +97,6 @@ class Scene:
         self.details()
 
     def material(self, name, flags=0, color=(0.5, 0.5, 0.5)):
-        """Index of a material in the scene, or None for one that light passes through."""
         key = (name, flags)
         if key in self.by_name:
             return self.by_name[key]
@@ -128,7 +123,6 @@ class Scene:
         return self.by_name[key]
 
     def add_tris(self, v, material, normal, uv=None, base=-1, w=0, idx=None, luv=None):
-        """Triangles as (n, 3, 3), all turned to face along normal."""
         n = len(v)
         back = np.einsum("ij,ij->i", np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), np.broadcast_to(normal, (n, 3))) < 0
 
@@ -139,7 +133,6 @@ class Scene:
             a[back] = a[back][:, [0, 2, 1]]
             return a
 
-        # With a row width the first index is the number of rows, not a corner.
         corners = flip(idx, (3,)) if w == 0 else np.array(idx)
         self.tris.append((flip(v, ()).astype("<f4"), np.broadcast_to(material, n).astype("<i4"), np.full(n, base, "<i4"), np.full(n, w, "<i4"),
                           corners.astype("<i4"), flip(uv, (3, 2)).astype("<f4"), flip(luv, (3, 2)).astype("<f4")))
@@ -194,7 +187,6 @@ class Scene:
                 if f["disp"] >= 0:
                     terrain.append((i, points, normal, kind))
                     continue
-                # Lightmap coordinates know nothing of where an entity stands.
                 local = points - offset
                 if flags & b.NOLIGHT:
                     if blocks and kind is not None:
@@ -267,7 +259,6 @@ class Scene:
 
             smooth = unit(blend(unit(np.array([joined[k] for k in keys]))))
             bump = self.bumps(t, flat, smooth) if t["flags"] & b.BUMP else None
-            # A step up keeps the points of a bent quad above its triangles.
             self.first[i] = self.add_recs(blend(at) + smooth * 1.5, smooth, kind=0 if bump is None else BUMPED, bump=bump)
             if kind is not None:
                 rows = np.zeros((len(tri), 3), int)
@@ -276,7 +267,6 @@ class Scene:
                 self.add_tris(at[tri], kind, side, self.uv(base, t, data[t["data"]])[tri], self.first[i], w, rows, luv[tri])
 
     def brushes(self):
-        """The solid inside of the world, half a unit behind its faces. It stops light where a face was never made."""
         bsp = self.bsp
         nodes, leaves, planes = bsp.array(b.NODES, b.NODE), bsp.array(b.LEAVES, b.LEAF), bsp.array(b.PLANES, b.PLANE)
         brushes, sides, tex, listed = bsp.array(b.BRUSHES, b.BRUSH), bsp.array(b.SIDES, b.SIDE), bsp.array(b.TEXINFO, b.TEX), bsp.array(b.LEAFBRUSHES, "<u2")
@@ -305,7 +295,6 @@ class Scene:
 
     @staticmethod
     def side(n, d, k):
-        """The outline of side k of the solid between planes."""
         x = unit(np.cross(n[k], (0, 0, 1) if abs(n[k][2]) < 0.9 else (1, 0, 0)))
         y = np.cross(n[k], x)
         p = n[k] * d[k] + np.array([x + y, x - y, -x - y, y - x]) * 20000
@@ -356,11 +345,9 @@ class Scene:
                 self.add_tris(verts[tri], material, normals[tri].sum(1), model.uv[tri], first, 0, first + model.same[tri])
 
     def cubes(self):
-        """The light on things that move, at the same spots the map had it."""
         leaves, index, cubes = self.bsp.array(b.LEAVES, b.LEAF), self.bsp.array(b.AMBIENT_AT_HDR, b.AMBIENT_INDEX), self.bsp.array(b.AMBIENT_HDR, b.AMBIENT_CUBE)
         at = np.zeros((len(cubes), 3))
         for leaf, i in zip(leaves, index):
-            # Solid leaves point at the sample of a neighbour.
             if not leaf["contents"] & 1:
                 pick = slice(i["first"], i["first"] + i["count"])
                 at[pick] = leaf["mins"] + cubes["at"][pick] / 255 * (leaf["maxs"].astype(int) - leaf["mins"])
@@ -379,7 +366,6 @@ class Scene:
         self.grass_first = self.add_recs(self.grass + [0, 0, 8], (0, 0, 1))
 
     def pack(self, path, lights, sky, samples=576, shadows=24, bounces=4):
-        """Writes the scene for the baker and lets go of it here, to leave the memory to the baker."""
         tri, rec = ([np.concatenate(a) for a in zip(*rows)] for rows in (self.tris, self.recs))
         self.tris, self.recs = [], []
         arrays = dict(zip(("tri_v", "tri_mat", "tri_base", "tri_w", "tri_idx", "tri_uv", "tri_luv"), tri))
@@ -393,7 +379,6 @@ class Scene:
         return self.mend(raw, np.fromfile(path, np.uint8, offset=raw.nbytes).astype(bool))
 
     def mend(self, light, valid):
-        """Points inside something solid take their light from the nearest open ones."""
         faces = self.bsp.array(b.FACES, b.FACE)
         for i in np.flatnonzero(self.first >= 0):
             w, h = faces[i]["size"] + 1
@@ -426,7 +411,6 @@ class Scene:
         return light
 
     def store(self, layers, lights):
-        """Writes the baked light into the map and returns its game lumps. layers is {style: light of every point}."""
         bsp = self.bsp
         faces, tex = bsp.array(b.FACES, b.FACE), bsp.array(b.TEXINFO, b.TEX)
         body, at = [], 0
@@ -439,7 +423,6 @@ class Scene:
             used = [s for s in layers if s == 0 or layers[s][pick, 0].max() > 0.004][:4]
             maps = [layers[s][pick] for s in used]
             sides = 4 if tex[f["tex"]]["flags"] & b.BUMP else 1
-            # The averages stand before the light itself, last style first.
             body.append(b.pack_light(np.array([m[:, 0].mean(0) for m in maps[::-1]])).tobytes())
             at += 4 * len(used)
             f["light"] = at
@@ -450,7 +433,6 @@ class Scene:
         bsp.lumps[b.LIGHTING_HDR], bsp.lumps[b.FACES_HDR] = b"".join(body), faces.tobytes()
         main = layers[0]
         cubes = bsp.array(b.AMBIENT_HDR, b.AMBIENT_CUBE)
-        # These are stored 255 times smaller than a lightmap.
         cubes["cube"] = b.pack_light(main[self.cube_first:self.cube_first + 6 * len(cubes), 0] / 255).reshape(-1, 6, 4)
         bsp.lumps[b.AMBIENT_HDR], bsp.lumps[b.WORLDLIGHTS_HDR] = cubes.tobytes(), lights.tobytes()
         for low, high in ((b.LIGHTING, b.LIGHTING_HDR), (b.FACES, b.FACES_HDR), (b.AMBIENT, b.AMBIENT_HDR), (b.AMBIENT_AT, b.AMBIENT_AT_HDR), (b.WORLDLIGHTS, b.WORLDLIGHTS_HDR)):
@@ -473,7 +455,6 @@ class Scene:
 
     @staticmethod
     def paint(old, light, model):
-        # The game doubles these, in gamma space.
         shade = np.round(np.clip(light, 0, None) ** (1 / 2.2) * 0.5 * 255)
         shade = (shade * 255 / np.maximum(shade.max(-1, keepdims=True), 255)).astype(np.uint8)
         colors = np.full((len(shade), 4), 255, np.uint8)

@@ -1,4 +1,3 @@
-"""Reads what the game ships: files in its archives, textures, materials and models."""
 import re
 import struct
 from functools import cache
@@ -50,7 +49,6 @@ class Files:
 
 
 def blocks(data, w, h, fmt):
-    """DXT1, DXT3 and DXT5 to RGBA bytes."""
     rows, cols = max(1, (h + 3) // 4), max(1, (w + 3) // 4)
     raw = np.frombuffer(data, np.uint8).reshape(rows * cols, -1)
     ends = raw[:, -8:-4].copy().view("<u2").astype(np.int32)
@@ -78,7 +76,6 @@ def blocks(data, w, h, fmt):
 
 
 def texture(data, limit=128):
-    """The largest mip of a VTF within limit, first frame and side, as RGBA bytes, or None for a format the maps do not need."""
     w, h = struct.unpack_from("<HH", data, 16)
     flags, frames = struct.unpack_from("<IH", data, 20)
     fmt, mips = struct.unpack_from("<iB", data, 52)
@@ -118,7 +115,6 @@ class Materials:
         self.image = cache(self.image)
 
     def read(self, name):
-        """Shader and settings of a material, with patches applied, all in lower case."""
         data = self.files.read(f"materials/{name}.vmt")
         if data is None:
             return "", {}
@@ -130,7 +126,6 @@ class Materials:
                 depth += 1 if words[i] == "{" else -1
                 i += 1
             elif i + 1 < len(words) and words[i + 1] == "{":
-                # Fallback blocks for old cards and proxies say nothing about the look.
                 if words[i].lower() not in ("insert", "replace"):
                     level, i = 0, i + 1
                     while i < len(words):
@@ -155,8 +150,6 @@ class Materials:
 
 
 class Model:
-    """A static prop's triangles, and which vertex each entry of its light file is."""
-
     def __init__(self, files, path):
         stem = path[:-4]
         mdl, vvd = files.read(path), files.read(stem + ".vvd")
@@ -183,7 +176,6 @@ class Model:
             raw = np.concatenate([raw[s:s + n] for _, s, n in (ints(vvd, fix_at + 12 * i, 3) for i in range(fixes))])
         floats = raw[:, 16:48].copy().view("<f4")
         self.verts, self.normals, self.uv = floats[:, :3], floats[:, 3:6], floats[:, 6:8]
-        # Vertices split for texture seams get one light.
         keys = np.round(np.concatenate([self.verts * 8, self.normals * 32], 1)).astype(int)
         _, self.one, same = np.unique(keys, axis=0, return_index=True, return_inverse=True)
         self.same = same.ravel()
@@ -209,7 +201,6 @@ class Model:
                             ids = base + body[:, 4:6].copy().view("<u2").ravel().astype(np.int32)
                             self.order.append((lod, ids))
                             if lod == 0 and m == 0 and indices:
-                                # The game turns its triangles the other way round.
                                 tri = ids[np.frombuffer(vtx, "<u2", indices, head + i_at)].reshape(-1, 3)[:, ::-1]
                                 faces.append(tri)
                                 kinds.append(np.full(len(tri), ints(mdl, mesh)[0]))

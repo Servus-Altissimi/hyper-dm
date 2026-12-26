@@ -1,4 +1,3 @@
-"""The sounds of a hit, a hit on the head and a kill, made from decaying tones and noise."""
 import wave
 from pathlib import Path
 
@@ -24,7 +23,6 @@ def mix(seconds, *parts):
     for at, level, part in parts:
         start = int(at * RATE)
         out[start:start + len(part)] += part[:len(out) - start] * level
-    # A few samples of ramp at both ends, or the speaker clicks.
     ramp = np.minimum(1, np.minimum(np.arange(len(out)), np.arange(len(out))[::-1]) / 40)
     return out * ramp / np.abs(out).max()
 

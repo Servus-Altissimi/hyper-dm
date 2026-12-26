@@ -1,4 +1,3 @@
-// Rain on the maps that carry it: a shower on every square of ground that is open to the sky.
 ::HyperRain <- {
 	Id = "rain",
 	Every = 1.0,

@@ -1,7 +1,5 @@
-// Double tap left or right for a side dash: untouchable while it lasts, then a short slow. All but the tap and the sound is as in Hyper Dead 4 Lyfe.
 ::HyperDash <- {
 	Id = "dash",
-	// Seconds from one press to the next. The 0.3 of the original goes off by itself in a fight here.
 	Tap = 0.18,
 	Speed = 450.0,
 	Boost = 2.16,
@@ -33,7 +31,6 @@ function HyperDash::StateOf(p) {
 	return State[id];
 }
 
-// The side key tapped twice, or 0. The other side in between starts over, so strafing never dashes.
 function HyperDash::Tapped(s, pressed, now) {
 	foreach (key in [ HyperKey.MOVELEFT, HyperKey.MOVERIGHT ]) {
 		if (!(pressed & key))
@@ -48,7 +45,6 @@ function HyperDash::Tapped(s, pressed, now) {
 }
 
 function HyperDash::Begin(p, s, key, now) {
-	// The game's Left() points right.
 	s.way = QAngle(0, p.EyeAngles().y, 0).Left() * (key == HyperKey.MOVELEFT ? -1.0 : 1.0);
 	p.SetAbsVelocity(s.way * Speed + Vector(0, 0, p.GetAbsVelocity().z));
 	NetProps.SetPropFloat(p, "m_flLaggedMovementValue", Boost);
@@ -64,7 +60,6 @@ function HyperDash::Begin(p, s, key, now) {
 }
 
 function HyperDash::Expose(p, s) {
-	// Someone who just spawned stays protected for as long as that lasts.
 	if (s.safe && !(p.entindex() in ::HyperSpawn.Guarded))
 		NetProps.SetPropInt(p, "m_takedamage", 2);
 	s.safe = false;

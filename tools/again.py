@@ -1,8 +1,6 @@
-"""Twins of gun animations. The client starts an animation only when its number changes, so one that follows itself needs a second number."""
 import struct
 
 SEQUENCE = 212
-# Places in a sequence that hold a distance from its own start.
 POINTERS = (4, 8, 28, 60, 64, 152, 156, 160, 168, 172, 180, 184)
 
 
@@ -30,7 +28,6 @@ def build(path, names):
         struct.pack_into("<i", seq, 0, -at)
         if i >= count:
             end = first + len(table) * SEQUENCE
-            # No activity, so the game never picks a twin by itself.
             struct.pack_into("<2i", seq, 4, end + len(strings) - at, end - at)
             struct.pack_into("<2i", seq, 16, -1, 0)
             strings += f"{names[i - count]}_again".encode() + b"\0"

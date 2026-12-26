@@ -1,7 +1,3 @@
-"""The mod's logo as paint on a wall, for hyperdm_sign.nut.
-
-    python3 -m tools.sign         write it into run/pack
-"""
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -12,7 +8,6 @@ NAME = "models/hyperdm/sign"
 HOME = "materials/hyperdm/sign"
 PICTURE = (1024, 256)
 WIDE, TALL = 200.0, 50.0
-# Off the wall, so that it does not flicker.
 AWAY = 0.4
 PAINT = """"VertexLitGeneric"
 {
@@ -28,7 +23,6 @@ def build(pack):
     path = pack / NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     y, z = WIDE / 2, TALL / 2
-    # Read from the front, which is x.
     spots = np.array([[AWAY, -y, -z], [AWAY, -y, z], [AWAY, y, z], [AWAY, y, -z]])
     marks = np.array([[0, 1], [0, 0], [1, 0], [1, 1]], float)
     face = model.Mesh("sign", spots, np.tile([1.0, 0, 0], (4, 1)), marks, np.array([[0, 1, 2], [0, 2, 3]]))

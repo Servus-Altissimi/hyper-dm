@@ -1,6 +1,5 @@
 ::HyperFeedback <- {
 	Id = "feedback",
-	// From tools/sound.py.
 	HitSound = "hyperdm/hit.wav",
 	HeadSound = "hyperdm/hit_head.wav",
 	KillSound = "hyperdm/kill.wav",

@@ -1,4 +1,3 @@
-"""Compiled Source maps, version 20: lumps, entities and the files packed inside."""
 import io
 import re
 import struct
@@ -45,7 +44,6 @@ class Bsp:
         self.table = [list(struct.unpack_from("<iii4s", self.data, 8 + 16 * i)) for i in range(64)]
         self.revision = struct.unpack_from("<i", self.data, 1032)[0]
         self.lumps = [self.data[at:at + size] for at, size, _, _ in self.table]
-        # Lumps that share their bytes with another in the file: LDR and HDR light are the same here.
         self.same = {}
 
     def array(self, lump, kind):
@@ -82,7 +80,6 @@ class Bsp:
         self.lumps[PAK] = body.getvalue()
 
     def games(self):
-        """Game lumps by name, as [flags, version, bytes]."""
         body, out = self.lumps[GAME], {}
         for i in range(struct.unpack_from("<i", body)[0]):
             name, flags, version, at, size = struct.unpack_from("<4sHHii", body, 4 + 16 * i)
@@ -118,7 +115,6 @@ class Bsp:
 
 
 def pack_light(light):
-    """Linear light as three bytes and a shared exponent, the way the game stores it."""
     light = np.maximum(np.asarray(light, np.float64), 0) * 255
     top = light.max(-1)
     power = np.where(top > 1e-9, np.floor(np.log2(np.maximum(top, 1e-9))) - 7, -128).clip(-128, 127)

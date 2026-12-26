@@ -8,12 +8,10 @@
 	ReachCone = 0.97,
 	ReachSpeed = 550.0,
 	Bulky = 110.0,
-	// Bodies are taken this far from the crosshair, and a bit more with distance: what a player sees lies near the server's box, seldom on it.
 	BodyGap = 100.0,
 	BodySpread = 0.06,
 	BodyHold = 90.0,
 	SnapFor = 0.3,
-	// A body that slips out of the gun is taken back, this many times in a row at most.
 	Slips = 5,
 	Firm = 1.0,
 	LetFor = 0.2,
@@ -64,7 +62,6 @@ function HyperGrav::Hit(trace) {
 	return (trace.hit && "enthit" in trace) ? trace.enthit : null;
 }
 
-// The stock gun reaches GrabRange; past it, things are drawn in until it can take over.
 function HyperGrav::Far(p) {
 	local eye = p.EyePosition();
 	local forward = p.EyeAngles().Forward();
@@ -86,7 +83,6 @@ function HyperGrav::Far(p) {
 	return best;
 }
 
-// What the player carries turns with their view at once; the server alone would move it late.
 function HyperGrav::Carry(p, ents) {
 	foreach (ent in ents)
 		ent.AcceptInput("SetParent", "!activator", p, p);
@@ -97,7 +93,6 @@ function HyperGrav::Muzzle(p) {
 	return p.EyePosition() + a.Forward() * 24.0 + a.Left() * 8.0 - a.Up() * 8.25;
 }
 
-// Keeps the near end of a beam on the gun. The body turns after the eyes, and would swing whatever it carries off the aim.
 function HyperGrav::Steady(p, start) {
 	p.SetAbsAngles(QAngle(0, p.EyeAngles().y, 0));
 	start.SetAbsOrigin(Muzzle(p));
@@ -121,25 +116,20 @@ function HyperGrav::Body(p) {
 			continue;
 		local t = { start = eye, end = entry.handle.GetOrigin() + Vector(0, 0, 12), mask = HyperMask.BRUSH, ignore = p };
 		TraceLineEx(t);
-		// A trace that reaches its end still claims to have hit the world.
 		if (t.fraction >= 1.0 || t.enthit == entry.handle)
 			best = { entry = entry, gap = gap, way = way, limit = limit };
 	}
 	return best;
 }
 
-// Puts a body's box right before the gun and keeps the button down until the stock code has picked it up.
 function HyperGrav::Snap(p, s, body, now) {
 	local ahead = body.limit * 0.6 < BodyHold ? body.limit * 0.6 : BodyHold;
-	// Shows it and makes it solid; it lies down again by itself if the gun does not take it.
 	::HyperCorpse.Tow(body.entry);
-	// SetAbsOrigin does not last on an object that lies still.
 	body.entry.handle.Teleport(true, p.EyePosition() + p.EyeAngles().Forward() * ahead, false, QAngle(), true, Vector(0, 0, 0));
 	s.snapAt = now;
 	NetProps.SetPropInt(p, "m_afButtonForced", NetProps.GetPropInt(p, "m_afButtonForced") | HyperKey.ATTACK2);
 }
 
-// The stock gun lets go of a body at every bump or quick turn.
 function HyperGrav::Slipped(entry) {
 	foreach (s in State)
 		if (s.body == entry)
@@ -149,7 +139,6 @@ function HyperGrav::Slipped(entry) {
 
 function HyperGrav::Regain(p, s, now) {
 	local entry = s.body;
-	// The game tells the body a moment after the gun is empty.
 	if (entry.held && entry.handle.IsValid())
 		return;
 	s.body = null;
@@ -230,7 +219,6 @@ function HyperGrav::Tick(now) {
 			s.body = null;
 			continue;
 		}
-		// The press that lets go of something must not grab it again.
 		if (Carrying(weapon)) {
 			s.busy = true;
 			s.body = ::HyperCorpse.Entry(NetProps.GetPropEntity(weapon, "m_hAttachedObject"));

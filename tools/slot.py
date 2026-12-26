@@ -1,7 +1,3 @@
-"""The AK's picture in the weapon menu, for a game without the pack: drawn over the one the game has for the gun whose name it borrows.
-
-It only counts from inside a map, whose files go before the game's.
-"""
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -11,7 +7,6 @@ from PIL import Image, ImageFilter, ImageOps
 
 from tools import hud, logo, vtf
 
-# Where scripts/weapon_cubemap.txt of the game looks, plain and picked.
 SHEET, SPOT, SIZE = 256, (128, 128), (128, 64)
 SHEETS = {"w_icons1": 0, "w_icons1b": 5}
 
@@ -22,7 +17,6 @@ def picture(glow):
     box = drawn.getbbox()
     drawn = drawn.crop(box)
     drawn.thumbnail((big.width - 48, big.height - 48), Image.LANCZOS)
-    # The drawing is ink on paper.
     page = Image.new("RGBA", drawn.size, "white")
     page.alpha_composite(drawn)
     big.paste(ImageOps.invert(page.convert("L")), ((big.width - drawn.width) // 2, (big.height - drawn.height) // 2))

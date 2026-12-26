@@ -3,13 +3,9 @@ const PRIZE_CARRIED = 1;
 const PRIZE_NAME = "hyperdm_great";
 const PRIZE_DUCKING = 2;
 
-// The one great gun of a match: the tau cannon, the gluon gun, the materializer or the portal gun. The first canister brings it, whoever carries one that kills is marked for everyone,
-// and it stays where they die.
 ::HyperPrize <- {
 	Id = "prize",
-	// The one gun the game has left over that is in every player's weapon menu. It is the AK (hyperdm_ak.nut), and in the hands of the carrier the great gun.
 	Weapon = "weapon_cubemap",
-	// Bots leave a builder alone, and nothing marks who carries one.
 	Kinds = {
 		tau = { feature = "HyperTau", model = "models/hyperdm/w_tau2.mdl", view = "models/hyperdm/v_tau2.mdl", skin = "GoldSkin", scale = 1.6, pose = "_shotgun" },
 		gluon = { feature = "HyperGluon", model = "models/hyperdm/w_gluon.mdl", view = "models/hyperdm/v_gluon.mdl", skin = "TealSkin", scale = 1.2, pose = "_gravgun" },
@@ -20,13 +16,10 @@ const PRIZE_DUCKING = 2;
 	Reach = 60.0,
 	Beside = 80.0,
 	Spin = 120.0,
-	// Seconds it waits where it fell before it is back where the canister landed.
 	Stay = 60.0,
-	// Bots fire at enemies in sight this close to where they aim (a cosine), and look again this often.
 	BotAim = 0.99,
 	BotRange = 2000.0,
 	BotLook = 0.2,
-	// Seconds an enemy has to stay in a bot's sights before it fires.
 	BotReact = 0.4,
 
 	EyeSprite = "sprites/hyperdm_eye.vmt",
@@ -43,11 +36,9 @@ const PRIZE_DUCKING = 2;
 	Gun = null,
 	ArmAt = 0.0,
 	Handed = false,
-	// Guns the game would not hand over, which lie at the feet of the holder until they touch them.
 	Given = [],
 	Look = { at = 0.0, seen = false, since = null },
 	Posed = { name = "", at = 0.0 },
-	// What a bot had to give up for the great gun, to drop when it loses it.
 	Taken = [],
 	Eyes = []
 }
@@ -72,7 +63,6 @@ function HyperPrize::Feature() {
 	return getroottable()[Kinds[Kind].feature];
 }
 
-// The canister leans back the way it came, so the gun goes on the other side.
 function HyperPrize::Arrive(spot, yaw) {
 	if (Home != null)
 		return;
@@ -157,18 +147,15 @@ function HyperPrize::Is(weapon) {
 function HyperPrize::Claim(p, gun) {
 	Gun = gun;
 	gun.KeyValueFromString("targetname", PRIZE_NAME);
-	// Its charge is all it has, so there is nothing to reload.
 	NetProps.SetPropInt(gun, "m_iPrimaryAmmoType", -1);
 	if (Handed)
 		return;
-	// It was their AK, which they lose together with the great gun.
 	Taken.append(Weapon);
 	local held = NetProps.GetPropEntity(p, "m_hActiveWeapon");
 	if (held != null && held != gun && held.GetClassname() != ::HyperGrav.Weapon)
 		::HyperAk.Swap(p, held, gun);
 }
 
-// The game draws a new gun at once for a player with empty hands. Clients refuse a "use" sent by the server.
 function HyperPrize::Empty(p) {
 	local held = NetProps.GetPropEntity(p, "m_hActiveWeapon");
 	if (held == null || ::HyperGrav.Carrying(held))
@@ -205,7 +192,6 @@ function HyperPrize::Arm(p, now) {
 	Given = ::HyperAk.Lying().filter(@(i, gun) before.find(gun) == null);
 }
 
-// The game puts the leftover gun's own model in hand at every draw.
 function HyperPrize::Wear(p) {
 	local kind = Kinds[Kind], view = NetProps.GetPropEntityArray(p, "m_hViewModel", 0);
 	if (view == null || view.GetModelName() == kind.view)
@@ -215,7 +201,6 @@ function HyperPrize::Wear(p) {
 	::HyperTau.Animate(p, "draw");
 }
 
-// Gives a gun and puts it in their hands.
 function HyperPrize::Hand(p, cls) {
 	local equip = SpawnEntityFromTable("game_player_equip", { spawnflags = 1, [cls] = 1 });
 	local held = Empty(p);
@@ -225,7 +210,6 @@ function HyperPrize::Hand(p, cls) {
 	equip.Kill();
 }
 
-// Bots never fire a gun they do not know, so the trigger is pulled for them.
 function HyperPrize::Aims(p, now, look) {
 	if (now < look.at)
 		return look.seen;
@@ -252,8 +236,6 @@ function HyperPrize::Aims(p, now, look) {
 	return false;
 }
 
-// Bots do not know the great guns and would go back to anything else they have, even a crowbar.
-// A living bot with empty hands crashes the server, so the rest only goes once the great gun is out.
 function HyperPrize::Disarm(p, now) {
 	if (NetProps.GetPropEntity(p, "m_hActiveWeapon") != Gun) {
 		if (now >= ArmAt) {
@@ -271,14 +253,12 @@ function HyperPrize::Disarm(p, now) {
 		}
 }
 
-// The game has no stance for these guns and leaves the body limp, so another gun's stance is put on it every tick.
 function HyperPrize::Pose() {
 	local p = Holder;
 	if (p != null && p.IsValid() && p.IsAlive())
 		Stand(p, Posed, Kinds[Kind].pose);
 }
 
-// Holds the player model as the game does for its own guns: the borrowed classes have no poses.
 function HyperPrize::Stand(p, posed, pose) {
 	local now = Time();
 	local moving = p.GetAbsVelocity().Length2D() > 1.0;
@@ -316,10 +296,8 @@ function HyperPrize::Carry(p, now) {
 	}
 	if (NetProps.GetPropEntity(p, "m_hActiveWeapon") == Gun) {
 		Wear(p);
-		// Bots move after every entity has had its turn, and the event queue comes last.
 		EntFireByHandle(p, "RunScriptCode", "::HyperPrize.Pose()", 0.0, null, null);
 	}
-	// The gun itself never fires; its feature does.
 	NetProps.SetPropFloat(Gun, "m_flNextPrimaryAttack", now + 0.3);
 	NetProps.SetPropFloat(Gun, "m_flNextSecondaryAttack", now + 0.3);
 	local keys = NetProps.GetPropInt(p, "m_nButtons");

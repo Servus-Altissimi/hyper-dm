@@ -1,15 +1,11 @@
-// Keeps the gravity gun off it.
 const NO_PHYSCANNON = 1073741824;
 
-// The materializer, for whoever carries the match's great gun (hyperdm_prize.nut). Its ray turns players into statues (hyperdm_statue.nut); the second trigger lays ribbons of
-// matter to block with and surf on.
 ::HyperMatter <- {
 	Id = "matter",
 
 	BuildRange = 512.0,
 	Step = 32.0,
 	RowsPerTick = 6,
-	// How much of the last direction the next piece keeps, which rounds off the corners.
 	Flow = 0.65,
 	ExtrudeDist = 128.0,
 	UpSlope = 30.0,
@@ -19,7 +15,6 @@ const NO_PHYSCANNON = 1073741824;
 	Reserve = 3,
 	MeltTime = 0.8,
 
-	// Sizes from tools/matter.py. Chunks take turns so the ribbon does not repeat itself.
 	Model = "models/hyperdm/matter",
 	Looks = 4,
 	Thick = 20.0,
@@ -28,7 +23,6 @@ const NO_PHYSCANNON = 1073741824;
 	Health = 15,
 	Life = 7.0,
 	LooseLife = 3.0,
-	// It comes out bright, settles, and goes dark before it shatters. Skins are in pairs, Combine first.
 	Grow = 0.3,
 	GrowFrom = 0.15,
 	Hot = 0.35,
@@ -164,7 +158,6 @@ function HyperMatter::Place(p, s, st, center, n, d, rooted, now) {
 		return null;
 	local block = { ent = ent, owner = p, structure = st.id, hp = Health, last = 100000, born = now, loose = false,
 	                rooted = rooted, dieAt = 0.0, stage = "hot", live = Skin(p, "live"), spent = Skin(p, "spent") };
-	// SetModelScale would shrink the solid part too, and never grow it back.
 	NetProps.SetPropFloat(ent, "m_flModelScale", GrowFrom);
 	ent.AddEFlags(NO_PHYSCANNON);
 	ent.SetModelScale(1.0, Grow);
@@ -205,7 +198,6 @@ function HyperMatter::Break(block, loud) {
 		return;
 	if (loud)
 		EmitSoundOn(Sounds.Break, ent);
-	// The client makes the splinters from the list in the model. HL2DM keeps a broken prop around, so it has to go by hand.
 	ent.AcceptInput("Break", "", null, null);
 	ent.Kill();
 }
@@ -447,7 +439,6 @@ function HyperMatter::Beam(p, s, target) {
 	if (s.beam == null || !s.beam.beam.IsValid()) {
 		Dim(s);
 		local name = "hyperdm_matter" + p.entindex();
-		// Clients never hear of an info_target, and a beam that ends on one freezes in the air. They do hear of a sprite.
 		local tip = @(tag, origin) SpawnEntityFromTable("env_sprite", { targetname = name + tag, origin = origin, model = ::HyperGluon.Flare, rendermode = 9, scale = 0.08,
 		                                                                rendercolor = Color(p), renderamt = 120, spawnflags = 1 });
 		local start = tip("start", ::HyperGrav.Muzzle(p));
@@ -494,7 +485,6 @@ function HyperMatter::Hush(p) {
 function HyperMatter::Carry(p, now, inhand, keys) {
 	local s = StateOf(p);
 	local target = null;
-	// Bots only use the ray.
 	local building = inhand && !IsPlayerABot(p) && (keys & HyperKey.ATTACK2) != 0;
 	local left = ::HyperStatue.Ray.Carry(p, now, inhand && !building, keys);
 	if (!building) {

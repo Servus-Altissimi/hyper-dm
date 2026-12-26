@@ -1,4 +1,3 @@
-"""Relief for flat walls and floors: normal maps made from their own pictures, and materials in the map that use them."""
 import re
 import struct
 
@@ -10,34 +9,25 @@ from tools.vrad import game
 
 SIDE = 512
 HOME = "hyperdm/world"
-# Players keep the first file they got under a name, so relief that changes needs a new folder.
 BUMPS = "hyperdm/walls"
 SHADERS = ("lightmappedgeneric", "worldvertextransition")
-# How deep a surface looks, and how much of that is coarse shape instead of grain.
 DEPTH = {"brick": (2.6, 0.7), "tile": (1.5, 0.7), "metal": (1.6, 0.6), "metalpanel": (1.6, 0.6), "metalvent": (1.6, 0.6), "wood": (1.8, 0.5), "plaster": (1.7, 0.45),
          "dirt": (2.8, 0.5), "mud": (2.8, 0.5), "gravel": (3.0, 0.5), "grass": (2.4, 0.4)}
 PLAIN = 2.2, 0.55
-# Painted fronts of houses: their few marks would show the repeat, so they keep hardly more than grain.
 PAINTED = ("building_template/",)
 PAINT = 0.7, 0.2
-# Pictures whose edges differ by this much more than their neighbouring rows get flat ones, this many pixels wide.
 SEAM, MARGIN = 2.0, 10
-# Fine grain over the picture, for walls seen from up close: how often it repeats per repeat of the picture, and how strong it is.
 GRAIN = {"metal": (5.3, 0.6), "wood": (4.3, 0.7), "ground": (5.7, 0.8), "concrete": (3.7, 0.75)}
-# Surfaces with less than this many square units in a map stay as they are.
 LEAST = 40_000
-# Below this much a picture of half the size does.
 MUCH = 400_000
 
 
 def blur(a, size):
-    """Gaussian blur that wraps around, the way the texture does."""
     y, x = np.fft.fftfreq(a.shape[0])[:, None], np.fft.fftfreq(a.shape[1])[None, :]
     return np.real(np.fft.ifft2(np.fft.fft2(a) * np.exp(-2 * (np.pi * size) ** 2 * (x * x + y * y))))
 
 
 def normals(picture, depth, coarse):
-    """A normal map, uint8 RGB, from a colour picture: what is darker than its surroundings lies deeper."""
     grey = blur(picture[..., :3].astype(float) @ [0.299, 0.587, 0.114] / 255, 0.6)
     fine, wide = grey - blur(grey, 3), blur(grey, 1.5) - blur(grey, 24)
     fine, wide = (np.tanh(a / max(a.std() * 2.5, 0.012)) * min(1, a.std() / 0.02) for a in (fine, wide))
@@ -83,7 +73,6 @@ def grains(made):
 
 
 def dress(bsp, files, made):
-    """Gives the map's flat materials relief. Returns its new materials; made is the folder with the normal maps, which the maps share."""
     faces, tex, data, names = bsp.array(b.FACES, b.FACE), bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
     look, out = game.Materials(files), {}
     lit = (tex["flags"][faces["tex"]] & (b.SKY | b.SKY2D | b.NODRAW | b.NOLIGHT)) == 0

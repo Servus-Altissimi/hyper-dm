@@ -66,7 +66,6 @@ function Said(p) {
 	return out;
 }
 
-// What a counter's dials spell.
 function Read(s, first, count) {
 	local text = "";
 	for (local i = first; i < first + count; i++)

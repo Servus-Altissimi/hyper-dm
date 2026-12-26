@@ -1,5 +1,3 @@
-"""Writes whole Source models: any number of bones and materials, limp bones, and one box to collide with."""
-
 import struct
 from dataclasses import dataclass, field
 from functools import cache
@@ -10,14 +8,12 @@ from tools import vpk
 from tools.outline import (BODY_PART, BONE, HL2, MESH, MODEL, STATIC, TANGENT, TEXTURE, VERTEX, VTX_BONE, VTX_GROUP, VTX_LOD, VTX_MESH,
                            VTX_STRIP, VTX_VERTEX, lod_vertices)
 
-# Stock files that lend their headers, and a box for the collision.
 ROUND = "models/props_junk/watermelon01"
 BOX = "models/props_vents/vent_small_straight002"
 INCH = 0.0254
 SEQUENCE = 212
 HITBOX_BONE, VERTEX_BONE, PROCEDURAL, JIGGLE = 0x100, 0x400, 0x4, 5
 FLEXIBLE, ANGLE_LIMIT, LENGTH_LIMIT = 0x01, 0x10, 0x20
-# The physics engine has y pointing down and z along our y.
 TO_IVP = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)
 
 
@@ -27,13 +23,11 @@ class Bone:
     parent: int
     spot: np.ndarray
     turn: np.ndarray = field(default_factory=lambda: np.eye(3))
-    # (length, pull of gravity, stiffness, damping, how far it bends in radians); its z axis points along it.
     limp: tuple = None
 
 
 @dataclass
 class Mesh:
-    """Triangles are lists of three vertex numbers, clockwise from outside. weights holds up to three (bone, share) for each vertex."""
     material: str
     spots: np.ndarray
     normals: np.ndarray
@@ -50,11 +44,8 @@ class Box:
     turn: np.ndarray = field(default_factory=lambda: np.eye(3))
     mass: float = 20.0
     surface: str = "flesh"
-    # (model, offset, seconds until it fades) of what it breaks into.
     pieces: list = field(default_factory=list)
-    # How hard it throws them outward.
     burst: int = 0
-    # Bullets go by a box of their own, which stays the borrowed one unless this is set.
     shot: bool = False
 
 
@@ -140,10 +131,8 @@ def write_mdl(name, meshes, bones, folders, skins, values, solid):
         return len(data) - len(value.encode()) - 1
 
     spots = np.concatenate([mesh.spots for mesh in meshes])
-    # Limp bones reach past the pose they are drawn in.
     slack = 24.0 if any(bone.limp for bone in bones) else 1.0
     bounds = (*(spots.min(0) - slack), *(spots.max(0) + slack))
-    # The server goes by the solid box, the client's culling by everything drawn.
     reach = np.abs(solid.turn) @ solid.half
     struct.pack_into("<6f", data, 104, *(solid.centre - reach), *(solid.centre + reach))
     struct.pack_into("<6f", data, 128, *bounds)
@@ -204,7 +193,6 @@ def write_mdl(name, meshes, bones, folders, skins, values, solid):
     struct.pack_into(f"<{len(rows) * len(meshes)}h", data, families, *(names.index(name) for row in rows for name in row))
     struct.pack_into("<7i", data, 204, len(names), textures, len(paths), table, len(meshes), len(rows), families)
 
-    # The melon's own settings would make it break like one.
     kept = text(values)
     struct.pack_into("<3i", data, 308, text(solid.surface), kept if values else 0, len(values) + 1 if values else 0)
     struct.pack_into("<f", data, 328, solid.mass)
@@ -263,7 +251,6 @@ editparams {{
 
 
 def write(folder, name, meshes, solid, bones=None, folders=("hyperdm/",), skins=(), values=""):
-    """Writes the four files of a model. skins lists the material of every mesh for each look; empty means the meshes' own."""
     meshes = [mesh for mesh in meshes if len(mesh.faces)]
     bones = bones or [Bone("root", -1, np.zeros(3))]
     (folder / f"{name}.mdl").write_bytes(write_mdl(name, meshes, bones, folders, skins, values, solid))
@@ -277,7 +264,6 @@ def text_at(data, at):
 
 
 def read_bones(mdl):
-    """(name, parent, position, axes) of every bone, in the pose the model was built in."""
     count, at = struct.unpack_from("<2i", mdl, 156)
     out = []
     for b in range(at, at + count * BONE, BONE):
@@ -293,14 +279,12 @@ def read_folders(mdl):
 
 
 def read_meshes(mdl, vvd, vtx, lod):
-    """The meshes of every body part's first model, at one level of detail."""
     textures, texture_at = struct.unpack_from("<2i", mdl, 204)
     names = [text_at(mdl, texture_at + i * TEXTURE + struct.unpack_from("<i", mdl, texture_at + i * TEXTURE)[0]) for i in range(textures)]
     points, tangents = lod_vertices(vvd, lod)
     parts, part_at = struct.unpack_from("<2i", mdl, 232)
     vtx_part = struct.unpack_from("<i", vtx, 32)[0]
     first, out = 0, []
-    # Version 49 adds two numbers about smooth surfaces to each strip and group of strips.
     topology = 8 if struct.unpack_from("<i", mdl, 4)[0] == 49 else 0
     for p in range(parts):
         part, strips = part_at + p * BODY_PART, vtx_part + p * 8

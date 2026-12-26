@@ -5,22 +5,17 @@ const PORTAL_FLY = 4;
 const PORTAL_TOSS = 5;
 const PORTAL_AT_CONTROLS = 128;
 
-// The portal gun, for whoever carries the match's great gun (hyperdm_prize.nut): one portal on each trigger, and anyone can use them.
-// Sizes, fitting and exit speeds are Portal's.
 ::HyperPortal <- {
 	Id = "portal",
 	Wide = 32.0,
 	Tall = 56.0,
-	// A fresh portal catches this much more for a moment, so that one can be opened under somebody; at an edge it takes the size that fits.
 	Swells = [ 1.7, 1.35 ],
 	SwellFor = 0.4,
 	Settle = 0.25,
-	// Corridors are exactly as high as a portal, so its edge may sink in this far.
 	Slack = 3.0,
 	Reach = 8192.0,
 	FireDelay = 0.25,
 	HeldDelay = 0.5,
-	// A portal moves this far at most to fit where it was shot.
 	Bump = 88.0,
 	Tries = 20,
 	LeastUp = 300.0,
@@ -28,19 +23,12 @@ const PORTAL_AT_CONTROLS = 128;
 	LeastOut = 80.0,
 	Most = 1000.0,
 	Again = 0.1,
-	// A player's own game runs ahead by their lag, so they are sent through that much before the wall, or they would see themselves stop at it.
-	// Scripts cannot read a ping: it is the time that a new view takes to come back, at each spawn and each way through.
 	LagGuess = 0.06,
 	LeadMost = 0.15,
-	// Their keys and view are still those of the way in for that long as well, and would pull them back.
 	SteerMost = 0.4,
-	// Someone who is a little too high or low for the hole is still let in.
 	Give = 12.0,
-	// Who stands in front of an exit is pushed out of the way.
 	Shove = 260.0,
-	// Two portals that face each other would pass a shot on for ever.
 	Doors = 4,
-	// Ledges and pipes stand out this far from a wall that holds a portal, and shots pass them.
 	Bulge = 12.0,
 	StepDown = 18.0,
 	Steep = 0.7071,
@@ -52,21 +40,16 @@ const PORTAL_AT_CONTROLS = 128;
 	Sounds = { Blue = "weapons/portalgun/shoot_blue.wav", Orange = "weapons/portalgun/shoot_orange.wav", Bad = "weapons/portalgun/invalid.wav",
 	           Open = "weapons/portalgun/open.wav", Close = "weapons/portalgun/close.wav", Enter = "weapons/portalgun/enter.wav" },
 
-	// The game has one camera picture, so of all pairs one portal is seen through: Live is its entity.
 	Every = [],
 	Seen = { live = null, at = 0.0, portal = null, eye = null, near = false },
 	WatchEvery = 0.1,
-	// The picture is 256 dots wide, so the camera sees no wider than those who look need. The first is what the model is made for.
 	Fovs = [ 110, 85, 65, 50, 38, 28 ],
 	See = "hyperdm/portal_see",
-	// The camera moves to where the eyes will come out as they get this near, so that the jump does not show.
 	Near = 200.0,
 	Links = [],
 	Portals = [ null, null ],
-	// Who opened these, by their number.
 	By = 0,
 	ShotAt = -1.0,
-	// What the gun shot last, whose colour it glows in: 1 blue, 2 orange.
 	Glow = 0,
 	Glowing = false,
 	Held = 0,
@@ -90,7 +73,6 @@ function HyperPortal::Trace(from, to, ignore = null) {
 	return t;
 }
 
-// Walls, floors and brushes that stand still.
 function HyperPortal::Holds(t) {
 	if (!t.hit || ("startsolid" in t && t.startsolid) || !("plane_normal" in t) || ("surface_flags" in t && (t.surface_flags & PORTAL_SKY)))
 		return false;
@@ -98,7 +80,6 @@ function HyperPortal::Holds(t) {
 	return ent == null || ent.GetClassname() == "worldspawn" || ent.GetClassname().find("func_") == 0 && ent.GetAbsVelocity().Length() < 0.1;
 }
 
-// How far one edge of a portal is from fitting, 0 when it does.
 function HyperPortal::Short(pos, n, edge) {
 	local wall = Trace(pos + n, pos + edge + n);
 	if (wall.hit && wall.fraction < 1.0)
@@ -107,7 +88,6 @@ function HyperPortal::Short(pos, n, edge) {
 	return Holds(back) && back.plane_normal.Dot(n) > 0.95 ? 0.0 : 6.0;
 }
 
-// Moves a portal off corners, ledges and other portals, or gives null where there is no room.
 function HyperPortal::Fit(pos, n, up, others) {
 	local left = ::HyperMatter.Cross(up, n);
 	local at = pos;
@@ -142,7 +122,6 @@ function HyperPortal::Fit(pos, n, up, others) {
 	return null;
 }
 
-// Upright on walls; on floors and ceilings the top points away from the shooter.
 function HyperPortal::Up(n, ahead) {
 	local along = fabs(n.z) > Steep ? ahead : Vector(0, 0, 1);
 	local up = along - n * along.Dot(n);
@@ -165,7 +144,6 @@ function HyperPortal::Shut(i, loud = true) {
 	Paint();
 }
 
-// A portal with nowhere to go shows a closed middle.
 function HyperPortal::Paint() {
 	local open = Portals[0] != null && Portals[1] != null;
 	foreach (i, portal in Portals)
@@ -173,7 +151,6 @@ function HyperPortal::Paint() {
 			portal.ent.SetSkin(!open ? i + 2 : Seen.live == portal.ent ? i + 4 : i);
 }
 
-// The largest size that stays on its wall. A floor always gets the largest, to catch who stands there.
 function HyperPortal::Swell(pos, n, up, left, others) {
 	if (n.z > Steep)
 		return Swells[0];
@@ -209,13 +186,11 @@ function HyperPortal::Open(i, pos, n, up) {
 	Paint();
 }
 
-// Gives each portal a camera at the other one, off until it is the one seen through, and tells its window how it stands.
 function HyperPortal::Join() {
 	foreach (link in Links)
 		if (link.IsValid())
 			link.Kill();
 	Links = [];
-	// The new cameras start off, so the portal that is looked at has to be picked again.
 	foreach (portal in Portals)
 		if (portal != null && portal.ent == Seen.live) {
 			Seen.live = null;
@@ -246,7 +221,6 @@ function HyperPortal::Join() {
 	}
 }
 
-// Half the width, in tangents, that an eye needs of the picture to see all of the hole.
 function HyperPortal::Need(portal, eye) {
 	local to = eye - portal.pos;
 	local out = to.Dot(portal.n);
@@ -278,7 +252,6 @@ function HyperPortal::Narrow(portal) {
 	portal.zoom.AcceptInput("SetMaterialVar", format("%f", half(Fovs[0]) / half(pick)), null, null);
 }
 
-// Picks the portal that a human looks at most directly, near ones first.
 function HyperPortal::Watch(now) {
 	if (now < Seen.at)
 		return;
@@ -322,7 +295,6 @@ function HyperPortal::Watch(now) {
 	}
 }
 
-// The picture only depends on which way is looked, so the camera is free to stand where the eyes will come out: nothing jumps when they do.
 function HyperPortal::Approach() {
 	local a = Seen.portal;
 	if (a == null || !("camera" in a) || !a.camera.IsValid() || Seen.eye == null || !Seen.eye.IsValid())
@@ -338,14 +310,12 @@ function HyperPortal::Approach() {
 	a.camera.SetAbsOrigin(b.pos + b.n * (2.0 + 15.0 * share) + b.left * (Clamp(-rel.Dot(a.left), Wide - 6.0) * share) + b.up * (Clamp(rel.Dot(a.up), Tall - 6.0) * share));
 }
 
-// The trace that ends at a player in front of the wall, or null.
 function HyperPortal::Struck(p, from, to) {
 	local t = { start = from, end = to, mask = HyperMask.SHOT, ignore = p };
 	TraceLineEx(t);
 	return t.hit && "enthit" in t && t.enthit != null && t.enthit.IsPlayer() && ::HyperDM.Playing(t.enthit) ? t : null;
 }
 
-// Sends a player who was hit out of the other colour's portal, else out of the only one, else to one of their spawn points.
 function HyperPortal::Throw(p, i, now) {
 	local tall = p.GetBoundingMaxs().z;
 	foreach (b in [ Portals[1 - i], Portals[i] ]) {
@@ -353,7 +323,6 @@ function HyperPortal::Throw(p, i, now) {
 		if (feet == null)
 			continue;
 		NetProps.SetPropEntity(p, "m_hGroundEntity", null);
-		// They leave as if they had fallen in: looking out of a wall.
 		Land(p, feet, Speed(Vector(0, 0, 0), b, b, LeastUp), View(p.EyeAngles(), { n = Vector(0, 0, 1) }, b), now);
 		return true;
 	}
@@ -394,7 +363,6 @@ function HyperPortal::Fire(p, i) {
 		EmitSoundOnClient(Sounds.Bad, p);
 }
 
-// A vector as it comes out of the other side.
 function HyperPortal::Turn(v, a, b) {
 	return b.n * -v.Dot(a.n) + b.left * -v.Dot(a.left) + b.up * v.Dot(a.up);
 }
@@ -407,7 +375,6 @@ function HyperPortal::Within(portal, rel, give = 0.0) {
 	return a * a + b * b < size * size;
 }
 
-// The portal that a shot reaches before what it hit, as the place it goes in and where and which way it comes out, or null.
 function HyperPortal::Door(from, dir, t) {
 	local best = null;
 	local near = (t.pos - from).Length();
@@ -432,7 +399,6 @@ function HyperPortal::Door(from, dir, t) {
 	return best;
 }
 
-// Follows a shot through portals to what it hits in the end; doors holds the way it took.
 function HyperPortal::Follow(from, dir, reach, ignore) {
 	local doors = [];
 	while (true) {
@@ -465,7 +431,6 @@ function HyperPortal::Speed(v, a, b, least) {
 	return out.Length() > Most ? out * (Most / out.Length()) : out;
 }
 
-// What stands where a player would come out: null for nothing, true for a wall. Things to pick up are in nobody's way.
 function HyperPortal::Blocker(p, feet, tall) {
 	local t = { start = feet, end = feet, hullmin = Vector(-16, -16, 0), hullmax = Vector(16, 16, tall), mask = PORTAL_PLAYER_MASK, ignore = p };
 	TraceHull(t);
@@ -482,7 +447,6 @@ function HyperPortal::Blocker(p, feet, tall) {
 	return "startsolid" in t && t.startsolid ? true : null;
 }
 
-// Pushes a player or a loose thing away from an exit.
 function HyperPortal::Budge(ent, b) {
 	if (ent == null || ent == true)
 		return;
@@ -492,27 +456,23 @@ function HyperPortal::Budge(ent, b) {
 		ent.SetPhysVelocity(b.n * Shove + Vector(0, 0, 60));
 }
 
-// The floor a step below, or null: who walks in walks out, without a drop that costs speed.
 function HyperPortal::Floor(p, feet, tall) {
 	local t = { start = feet, end = feet - Vector(0, 0, StepDown), hullmin = Vector(-16, -16, 0), hullmax = Vector(16, 16, tall), mask = PORTAL_PLAYER_MASK, ignore = p };
 	TraceHull(t);
 	return t.hit ? t.pos + Vector(0, 0, 0.03) : null;
 }
 
-// Where a player walks to, from their keys.
 function HyperPortal::Wish(p) {
 	local keys = NetProps.GetPropInt(p, "m_nButtons");
 	local a = QAngle(0, p.EyeAngles().y, 0);
 	local wish = Vector(0, 0, 0);
 	if (keys & HyperKey.FORWARD) wish += a.Forward();
 	if (keys & HyperKey.BACK) wish -= a.Forward();
-	// The game's Left() points right.
 	if (keys & HyperKey.MOVELEFT) wish -= a.Left();
 	if (keys & HyperKey.MOVERIGHT) wish += a.Left();
 	return wish;
 }
 
-// Out of a floor the view stays as it was. A fall that ends at a wall looks where it did through the hole, unless that is at the ceiling or the ground.
 function HyperPortal::View(eyes, a, b) {
 	if (fabs(b.n.z) > Steep)
 		return QAngle(eyes.x, eyes.y, 0);
@@ -530,7 +490,6 @@ function HyperPortal::Extent(axis, tall) {
 	return 16.0 * (fabs(axis.x) + fabs(axis.y)) + tall * 0.5 * fabs(axis.z);
 }
 
-// Where the feet go of a player who comes out of a portal, or null when there is no room, after a push to who is in the way.
 function HyperPortal::Exit(p, b, side, rise, tall) {
 	local crowd = null;
 	foreach (try_ in [ [ side, rise, 1.0 ], [ side, rise, 8.0 ], [ 0.0, 0.0, 1.0 ], [ 0.0, 0.0, 12.0 ], [ side * 0.5, rise, 20.0 ] ]) {
@@ -548,7 +507,6 @@ function HyperPortal::Exit(p, b, side, rise, tall) {
 function HyperPortal::Land(p, feet, out, view, now) {
 	local id = p.entindex();
 	local was = p.EyeAngles();
-	// Anything less than a teleport is drawn as a slide from one portal to the other, and leaves the player's physics behind.
 	p.Teleport(true, feet, false, QAngle(), true, out);
 	p.SnapEyeAngles(view);
 	Speeds[id] <- out;
@@ -567,7 +525,6 @@ function HyperPortal::Lag(p) {
 	return p.entindex() in Lags ? Lags[p.entindex()] : LagGuess;
 }
 
-// Until the first keys that know of the new view arrive, a player keeps going as they came out.
 function HyperPortal::Steer(p, was, view, now) {
 	if (IsPlayerABot(p) || Apart(was, view) > 0.985)
 		return;
@@ -582,7 +539,6 @@ function HyperPortal::OnGameEvent_player_spawn(params) {
 		Steered[p.entindex()] <- { p = p, was = null, view = p.EyeAngles(), at = Time(), old = false, hold = false };
 }
 
-// The game first says it has the new view, then hears the old one from the player until the new one has gone there and back.
 function HyperPortal::Unsteer(now) {
 	foreach (id, one in clone Steered) {
 		local p = one.p;
@@ -610,7 +566,6 @@ function HyperPortal::Unsteer(now) {
 	}
 }
 
-// How a player goes into a portal right now, or null when they do not.
 function HyperPortal::Entry(p, a) {
 	local tall = p.GetBoundingMaxs().z;
 	local rel = p.GetOrigin() + Vector(0, 0, tall * 0.5) - a.pos;
@@ -618,7 +573,6 @@ function HyperPortal::Entry(p, a) {
 	local gap = out - Extent(a.n, tall);
 	if (gap > 120.0 || out < -4.0)
 		return null;
-	// The wall has already stopped them by the time they touch it, so the tick before counts too.
 	local v = p.GetAbsVelocity();
 	local id = p.entindex();
 	if (id in Speeds && Speeds[id].Dot(a.n) < v.Dot(a.n))
@@ -630,10 +584,8 @@ function HyperPortal::Entry(p, a) {
 	if (gap > 2.0) {
 		if (into <= 0.0 || gap > 2.0 + into * (0.03 + lead))
 			return null;
-		// Where they will be when they get there.
 		rel += v * (gap / into);
 	}
-	// Someone who runs along the floor is over the hole by then.
 	else if (a.n.z > Steep)
 		rel += (v + a.n * into) * lead;
 	return Within(a, rel, fabs(a.n.z) > Steep ? 0.0 : Give) ? { rel = rel, v = v, tall = tall } : null;
@@ -655,7 +607,6 @@ function HyperPortal::Send(p, way, a, b, feet, now) {
 	Land(p, feet, speed, View(p.EyeAngles(), a, b), now);
 	if (held != null)
 		Bring(p, held, arm);
-	// Whoever queues for the way back makes room.
 	Budge(Blocker(p, feet + b.n * 24.0, way.tall), b);
 }
 
@@ -670,7 +621,6 @@ function HyperPortal::Through(p, a, b, now) {
 	return true;
 }
 
-// Two who go in from both sides at once stand in each other's exit, so they trade places.
 function HyperPortal::Swap(p, way, a, b, now) {
 	foreach (q in ::HyperDM.Players()) {
 		if (q == p || !::HyperDM.Playing(q) || (q.GetOrigin() - b.pos).Length() > 120.0)
@@ -678,7 +628,6 @@ function HyperPortal::Swap(p, way, a, b, now) {
 		local back = Entry(q, b);
 		if (back == null || back.tall != way.tall)
 			continue;
-		// The very place of the other one is sure to be free.
 		local here = p.GetOrigin();
 		Send(p, way, a, b, q.GetOrigin(), now);
 		Send(q, back, b, a, here, now);
@@ -687,13 +636,11 @@ function HyperPortal::Swap(p, way, a, b, now) {
 	return false;
 }
 
-// What a player holds with the gravity gun, or null.
 function HyperPortal::Burden(p) {
 	local gun = NetProps.GetPropEntity(p, "m_hActiveWeapon");
 	return gun == null || gun.GetClassname() != ::HyperGrav.Weapon ? null : NetProps.GetPropEntity(gun, "m_hAttachedObject");
 }
 
-// It comes along, in front of the eyes as before.
 function HyperPortal::Bring(p, held, arm) {
 	local eye = p.EyePosition();
 	local to = eye + p.EyeAngles().Forward() * arm;
@@ -728,7 +675,6 @@ function HyperPortal::Carried(ent, a, b, now) {
 	local body = ::HyperCorpse.Entry(ent);
 	if (body != null && body.held || solid && IsHeld(ent))
 		return;
-	// Between two floors a dead body would never come to rest.
 	if (body != null && body.ragdoll != null && a.n.z > Steep && b.n.z > Steep)
 		return;
 	local v = solid ? ent.GetPhysVelocity() : ent.GetAbsVelocity();
@@ -738,7 +684,6 @@ function HyperPortal::Carried(ent, a, b, now) {
 	local far = rel.Dot(a.n);
 	if (into < (a.n.z > Steep ? -50.0 : 10.0) || far > size + 2.0 + (into > 0.0 ? into * 0.025 : 0.0) || far < -8.0)
 		return;
-	// Quick things are met well before the wall, and may still be beside the hole then.
 	if (far > size && into > 10.0)
 		rel += v * ((far - size) / into);
 	if (!Within(a, rel))
@@ -757,10 +702,8 @@ function HyperPortal::Carried(ent, a, b, now) {
 		ent.SetForwardVector(::HyperMatter.Unit(out));
 	if (ent in ::HyperBalance.Rockets)
 		::HyperBalance.Rockets[ent] = ::HyperMatter.Unit(out);
-	// A sudden turn counts as an impact for a thrown body.
 	if (body != null && "velocity" in body)
 		body.velocity = out;
-	// The body on the floor is each player's own, so the other side gets a new one.
 	if (body != null && body.ragdoll != null)
 		::HyperCorpse.Lay(body);
 }
@@ -775,7 +718,6 @@ function HyperPortal::Fresh(ent, now) {
 	return true;
 }
 
-// Every open portal but the one about to move.
 function HyperPortal::Others(i) {
 	local list = [];
 	foreach (pair in ::HyperPortal.Every)
@@ -792,7 +734,6 @@ function HyperPortal::Tick(now) {
 	foreach (i, portal in Portals)
 		if (portal != null && !portal.ent.IsValid())
 			Shut(i, false);
-		// The glass it was on broke, or the door opened.
 		else if (portal != null && check && !Holds(Trace(portal.pos + portal.n * 3, portal.pos - portal.n * 6)))
 			Shut(i);
 		else if (portal != null && portal.big && now >= portal.settled - Settle) {
@@ -830,7 +771,6 @@ function HyperPortal::Close() {
 	Shut(1);
 }
 
-// Portals outlive their owner's death, but not their leaving.
 function HyperPortal::OnGameEvent_player_disconnect(params) {
 	local p = GetPlayerFromUserID(params.userid);
 	if (p == null)

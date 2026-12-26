@@ -9,20 +9,16 @@
 	LineBands = 4,
 	Shapes = [ "male", "female", "combine_soldier", "combine_soldier_prisonguard", "combine_super_soldier", "police", "canister", "tau", "gluon", "matter", "portal" ],
 	AllySkin = 0,
-	// Seen by both teams.
 	GoldSkin = 1,
 	WhiteSkin = 2,
 	TealSkin = 4,
-	// A team mate's line fades from their team's colour to the last one as they lose health.
 	TeamShades = { [2] = [ 26, 115, 255 ], [3] = [ 255, 89, 13 ] },
 	HurtShade = [ 255, 0, 0 ],
 	Wanted = null,
 	WantedSkin = 1,
 	WantedTint = null,
 
-	// Below this field of view the game draws the gun in the hands upside down in a corner.
 	ScopeFov = 45,
-	// Seconds that the view takes to widen again.
 	ScopeOut = 0.25,
 
 	Scoped = {},
@@ -31,7 +27,6 @@
 }
 
 function HyperClarity::Precache() {
-	// The engine drops $ignorez from a material that first loads with a model, so these load on their own before it.
 	foreach (name in Layers)
 		PrecacheModel(LayerPath + name + ".vmt");
 	foreach (name in Lines)
@@ -69,7 +64,6 @@ function HyperClarity::Shade(team, share) {
 	return blend(0) + " " + blend(1) + " " + blend(2);
 }
 
-// Gives a white line another colour. A game keeps the materials it has loaded, so a new colour in the pack would only show after a restart.
 function HyperClarity::Dye(outline, color) {
 	if (color != null)
 		outline.AcceptInput("Color", color, null, null);
@@ -99,7 +93,6 @@ function HyperClarity::Draw(on, shape, skin) {
 	return { outline = outline, beacon = Beacon(outline) };
 }
 
-// For things that only turn and have no bones to follow.
 function HyperClarity::Frame(on, shape, skin) {
 	local outline = SpawnEntityFromTable("prop_dynamic_override", { origin = on.GetOrigin(), angles = on.GetAbsAngles(), model = OutlinePath + shape + ".mdl",
 	                                                                skin = skin, solid = 0, disableshadows = 1 });
@@ -108,7 +101,6 @@ function HyperClarity::Frame(on, shape, skin) {
 }
 
 function HyperClarity::Beacon(outline) {
-	// Always sent to every client, and its parents with it, so it shows through any wall.
 	local beacon = SpawnEntityFromTable("env_lightglow", { origin = outline.GetOrigin(), rendercolor = "0 0 0", VerticalGlowSize = 0, HorizontalGlowSize = 0 });
 	beacon.AcceptInput("SetParent", "!activator", outline, outline);
 	return beacon;
@@ -129,7 +121,6 @@ function HyperClarity::Mark(p) {
 	if (shape == null)
 		return;
 	local drawn = Draw(p, shape, skin);
-	// The client compares this team with the viewer's and hides the outline from enemies.
 	NetProps.SetPropInt(drawn.outline, "m_iTeamNum", p.GetTeam());
 	Marked[id] <- { skin = skin, shape = shape, team = p.GetTeam(), outline = drawn.outline, beacon = drawn.beacon, health = -1 };
 	Tint(p, Marked[id]);

@@ -1,7 +1,3 @@
-"""Puddles on the floors of a map: overlays that mirror the room, seen from where each one lies.
-
-    python3 -m tools.puddles           move those cut off by a curb in the baked maps, and write where they lie for the script
-"""
 import struct
 from pathlib import Path
 
@@ -18,9 +14,7 @@ OVERLAY = np.dtype([("id", "<i4"), ("tex", "<i2"), ("count", "<u2"), ("faces", "
 HOME = "hyperdm/world"
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "addon/scripts/vscripts/hyperdm_puddles.nut"
-# The part of an overlay that is under water.
 WET = 0.65
-# How far water stays from the edge of a floor.
 EDGE = 3.0
 MATERIAL = """LightmappedGeneric
 {
@@ -35,7 +29,6 @@ MATERIAL = """LightmappedGeneric
 
 
 def shape(seed):
-    """Dark water with a damp rim. The alpha is how wet the floor is."""
     rng = np.random.default_rng(seed + 11)
     y, x = np.meshgrid(*[np.linspace(-1, 1, SIDE)] * 2, indexing="ij")
     f = np.fft.fftfreq(SIDE) * SIDE
@@ -51,7 +44,6 @@ def shape(seed):
     return out
 
 
-# Where each shape has water, from -1 to 1.
 WATER = [np.argwhere(shape(i)[2::4, 2::4, 3] > 4)[:, ::-1] * 8 / SIDE - 1 + 5 / SIDE for i in range(SHAPES)]
 
 
@@ -65,7 +57,6 @@ def textures(made):
 
 
 def floors(bsp):
-    """Flat floors by height: {height: [(face, outline)]}."""
     faces, tex, world = bsp.array(b.FACES, b.FACE), bsp.array(b.TEXINFO, b.TEX), bsp.array(b.MODELS, b.MODEL)[0]
     edges, surf, verts, planes = bsp.array(b.EDGES, "<2u2"), bsp.array(b.SURFEDGES, "<i4"), bsp.array(b.VERTS, "<3f4"), bsp.array(b.PLANES, b.PLANE)
     out = {}
@@ -87,7 +78,6 @@ def inside(points, outline):
 
 
 def beneath(at, half, across, kind, level):
-    """The faces of a floor under a puddle, or None when water would be cut off at the edge of that floor."""
     x, y = WATER[kind].T * half[:, None] + np.sign(WATER[kind].T) * EDGE
     points = at[:2] + x[:, None] * across + y[:, None] * np.array([-across[1], across[0]])
     dry, faces = np.ones(len(points), bool), []
@@ -103,7 +93,6 @@ def beneath(at, half, across, kind, level):
 
 
 def spots(bsp, count, seed, away=()):
-    """Places for puddles that lie on floor almost to their edges: (middle, half width, half depth, turn, faces)."""
     rng, found, choices, levels = np.random.default_rng(seed), [], [], floors(bsp)
     for z, group in levels.items():
         for face, outline in group:
@@ -126,7 +115,6 @@ def spots(bsp, count, seed, away=()):
 
 
 def lay(bsp, name, found, tint=(1.5, 1.5, 1.5)):
-    """Adds the overlays to the map. Returns their materials."""
     tex, data, names = bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
     old, out = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY), {}
     rows, more, datas = np.zeros(len(found), OVERLAY), np.zeros(len(found), b.TEX), np.zeros(len(found), b.DATA)
@@ -151,7 +139,6 @@ def lay(bsp, name, found, tint=(1.5, 1.5, 1.5)):
 
 
 def settle(bsp):
-    """Moves puddles that are cut off to the nearest place where they fit, and shrinks them only as far as they must. Returns how many."""
     rows, levels, moved = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY).copy(), floors(bsp), 0
     steps = sorted(((x, y) for x in range(-160, 161, 8) for y in range(-160, 161, 8)), key=lambda s: np.hypot(*s))
     for i, row in enumerate(ours(bsp, rows)):
@@ -173,10 +160,8 @@ def settle(bsp):
 
 
 def mirrors(name, found, see):
-    """The picture each puddle reflects. see(cameras) returns pictures. The game takes these only as floats while it draws in HDR."""
     seen, out = see([c for at, *_ in found for c in cubemap.cameras(at + [0, 0, 20], MIRROR)]) if found else [], {}
     for i in range(len(found)):
-        # Rounding to few digits packs the floats much smaller.
         sides = [np.rot90(rounded(p[..., :3]), v[3])[:, ::-1] for p, v in zip(seen[6 * i:6 * i + 6], cubemap.VIEWS)]
         for end, kind in ((".vtf", 13), (".hdr.vtf", cubemap.FLOATS)):
             out[f"materials/{HOME}/wet/{name}_{i}_see{end}"] = cubemap.fill(blank(kind), sides)
@@ -189,20 +174,17 @@ def rounded(a, bits=5):
 
 
 def blank(kind):
-    """An empty cubemap texture."""
     mips = MIRROR.bit_length()
     head = struct.pack("<4s3I2HI2H4x3f4xfiBiBBH", b"VTF\0", 7, 2, 80, MIRROR, MIRROR, 0x400C, 1, 0, 0.5, 0.5, 0.5, 1.0, kind, mips, -1, 0, 0, 1)
     return head.ljust(80, b"\0") + bytes(7 * sum(vtf.mip_size(kind, MIRROR >> i, MIRROR >> i) for i in range(mips)))
 
 
 def ours(bsp, rows):
-    """Which overlays are puddles."""
     tex, data, names = bsp.array(b.TEXINFO, b.TEX), bsp.array(b.TEXDATA, b.DATA), bsp.names()
     return [i for i, r in enumerate(rows) if names[data[tex[r["tex"]]["data"]]["name"]].startswith(f"{HOME}/wet/")]
 
 
 def listed(bsp):
-    """The puddles in a baked map: [(middle, half width, half depth, turn in degrees)]."""
     rows = np.frombuffer(bsp.lumps[b.OVERLAYS], OVERLAY)
     rows = rows[ours(bsp, rows)]
     return [(r["at"], *(abs(r["corners"][0, :2]) * WET), np.degrees(np.arctan2(r["corners"][1, 2], r["corners"][0, 2]))) for r in rows]
@@ -221,7 +203,7 @@ def main():
         rows = ",\n".join(f"\t\t[Vector({at[0]:.0f}, {at[1]:.0f}, {at[2]:.0f}), {wide:.0f}, {deep:.0f}, {turn:.0f}]" for at, wide, deep, turn in found)
         if found:
             blocks.append(f"\t{name} = [\n{rows}\n\t]")
-    TARGET.write_text("// Written by python3 -m tools.puddles.\n::HyperPuddles <- {\n" + ",\n".join(blocks) + "\n}\n")
+    TARGET.write_text("::HyperPuddles <- {\n" + ",\n".join(blocks) + "\n}\n")
 
 
 if __name__ == "__main__":

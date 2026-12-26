@@ -1,15 +1,5 @@
-// Drives a real client and loose things through pairs of portals and counts what goes wrong.
-// 1. Copy this file into a lab server's custom/<folder>/scripts/vscripts. Never use a server people play on.
-// 2. Join with one client on a hidden display, with F9 bound to "exec pgtest", and run tests/game/portal_keys.py next to it: the server cannot press its keys. Type "sv_cheats 1" on the server.
-// 3. On the server: script_execute portal_check, then
-//      script PortalCheck.Go(`people`)     the client walks, sprints, jumps, crouches, strafes, falls through every kind of pair
-//      script PortalCheck.Go(`things`)     props, grenades, rockets, bolts, energy balls, bodies
-//      script PortalCheck.Go(`crowd`)      bots from both sides at once (hl2mp_bot_add a few first)
-//    PortalCheck.Lag = 60 before it adds that ping in milliseconds; PortalCheck.Rounds is how many spots each pair is tried on.
-// 4. Read the lines that start with [check]: one per failure, and the counts at the end.
 ::PortalCheck <- {
 	Lag = 0,
-	// What the lag turned out to be, from the time a new view takes to come back.
 	Real = 0.05,
 	Rounds = 2,
 	Only = null,
@@ -67,7 +57,6 @@ function PortalCheck::Release() {
 	Held = [];
 }
 
-// Walls that can be walked into, floors and ceilings with room, from the places where players and items stand.
 function PortalCheck::Search() {
 	local O = ::HyperPortal;
 	Spots = { wall = [], floor = [], ceiling = [] };
@@ -252,7 +241,6 @@ function PortalCheck::Solid(p) {
 	local t = Hull(p.GetOrigin(), p.GetOrigin(), p.GetBoundingMaxs().z, p);
 	if (!("startsolid" in t && t.startsolid))
 		return false;
-	// Things that are picked up stop nobody.
 	if ("enthit" in t && t.enthit != null && (t.enthit.GetClassname().find("item_") == 0 || t.enthit.GetClassname().find("weapon_") == 0))
 		return false;
 	In = "enthit" in t && t.enthit != null ? t.enthit.GetClassname() + " " + t.enthit.entindex() + " off " + (t.enthit.GetOrigin() - p.GetOrigin()).ToKVString() : "nothing";
@@ -334,7 +322,6 @@ function PortalCheck::Do_gait(c, now) {
 		local v = p.GetAbsVelocity();
 		if (Passes.len() == 0) {
 			local gap = (p.GetOrigin() + Vector(0, 0, p.GetBoundingMaxs().z * 0.5) - c.a.pos).Dot(c.a.n) - O.Extent(c.a.n, p.GetBoundingMaxs().z);
-			// What they came with, not the wall's say: the best of the last few ticks.
 			c.last.append(v.Length());
 			if (c.last.len() > 4)
 				c.last.remove(0);
@@ -419,7 +406,6 @@ function PortalCheck::Do_gait(c, now) {
 	return false;
 }
 
-// A wall soon after the exit slows anybody down.
 function PortalCheck::Blocked(c) {
 	local from = c.pass.feet + Vector(0, 0, 19);
 	return !Hull(from, from + ::HyperMatter.Unit(Vector(c.pass.out.x, c.pass.out.y, 0)) * c.top * 0.25, 40.0, Human()).clear;
@@ -428,7 +414,6 @@ function PortalCheck::Blocked(c) {
 function PortalCheck::Make(thing, at, v) {
 	local face = ::HyperMatter.Unit(v);
 	local angles = QAngle(asin(-face.z) * 57.29578, atan2(face.y, face.x) * 57.29578, 0);
-	// Whoever is there owns the shot, but for a rocket, which would fly where its owner looks.
 	local owner = Human();
 	foreach (p in ::HyperDM.Players())
 		if (owner == null && ::HyperDM.Playing(p))
@@ -495,7 +480,6 @@ function PortalCheck::Do_thing(c, now) {
 		local at = live ? c.ent.GetCenter() : null;
 		if (live) {
 			local rel = at - c.b.pos;
-			// Gravity has its say on the way in.
 			if ((at - c.a.pos).Length() < 90.0 && c.seen == 0) {
 				local v = c.ent.GetMoveType() == 6 ? c.ent.GetPhysVelocity() : c.ent.GetAbsVelocity();
 				c.came = v.Length();
@@ -565,9 +549,7 @@ function PortalCheck::Do_crowd(c, now) {
 				if (pass.p == p)
 					done = true;
 			if ((p.GetOrigin() - from.pos).Length() < 300.0 || !done) {
-				// Who came out steps aside, as people do.
 				local way = done ? ::HyperMatter.Unit(from.n + ::HyperMatter.Cross(Vector(0, 0, 1), from.n)) : ::HyperMatter.Unit(Vector(spot.pos.x - p.GetOrigin().x, spot.pos.y - p.GetOrigin().y, 0) - spot.n * 20);
-				// Walking, so that a push counts.
 				local v = p.GetAbsVelocity() + way * 40.0;
 				p.SetAbsVelocity(v.Length() > 250.0 ? v * (250.0 / v.Length()) : v);
 			}

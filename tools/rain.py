@@ -1,7 +1,3 @@
-"""Rain as particles: streaks that fall to the ground, and a crown and a ring where they land. It falls only where a map is open to the sky.
-
-    python3 -m tools.rain              write where it falls for the script
-"""
 import tempfile
 from pathlib import Path
 
@@ -16,15 +12,11 @@ TARGET = light.ROOT / "addon/scripts/vscripts/hyperdm_showers.nut"
 SYSTEMS = "particles/hyperdm_rain.pcf"
 HOME = "particle/hyperdm"
 STEP = 32
-# Widths of the squares it falls in, in steps, and how uneven the ground of one may be.
 SQUARES = {8: 24, 4: 28, 3: 36}
-# How far from where players come it still rains, and the highest ground it reaches.
 AROUND, ROOF = 800, 560
 TALL, SPEED = 620.0, 1150.0
-# Drops and splashes a second on a square of 256 units.
 DROPS, SPLASHES = 130.0, 90.0
 FAR = 1700.0
-# The game draws no trails with a SpriteCard, so the streak has a plain material.
 MATERIAL = """%s
 {
 	"$basetexture" "%s/%s"
@@ -36,7 +28,6 @@ MATERIAL = """%s
 
 
 def pictures():
-    """The streak, the crown of drops that jumps up and the ring that spreads, as brightness."""
     y, x = np.meshgrid(np.linspace(-1, 1, 64), np.linspace(-1, 1, 64), indexing="ij")
     streak = np.exp(-(x / 0.28) ** 2) * np.clip(1 - y ** 2, 0, 1)
     ring = np.exp(-((np.hypot(x, y) - 0.72) / 0.10) ** 2)
@@ -49,7 +40,6 @@ def pictures():
 
 
 def system(out, name, material, count, rate, life, box, radius, alpha, move=(), render=None, far=FAR):
-    """Adds a particle system to the elements in out. Returns its index."""
     def add(function, **keys):
         out.append({"type": "DmeParticleOperator", "name": function, "attrs": {"functionName": function} | {k.replace("_", " ") if k in SPACED else k: v for k, v in keys.items()}})
         return len(out) - 1
@@ -95,7 +85,6 @@ def effects():
 
 
 def files():
-    """What a map with rain carries, by its path in the game."""
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         dmx.write(folder / SYSTEMS, effects())
@@ -109,7 +98,6 @@ def files():
 
 
 def squares(ground, corner, near):
-    """Covers the ground, heights by step, with squares that are even enough, the biggest first: [(steps, middle)]."""
     out, free = [], np.isfinite(ground) & (ground < ROOF)
     for size, uneven in SQUARES.items():
         for row in range(ground.shape[0] - size + 1):
@@ -123,7 +111,6 @@ def squares(ground, corner, near):
 
 
 def fall(name):
-    """Where it rains on a map, seen from high above."""
     bsp = b.Bsp(light.GAME / f"hl2mp/maps/dm_{name}.bsp")
     world = scene.Scene(bsp, game.Files(light.CLIENT, bsp.pak()), light.LOOKS[name].glow)
     spots = np.array([scene.vector(e["origin"])[:2] for e in map(dict, bsp.entities()) if e["classname"].startswith(("info_player", "item_", "weapon_"))])
@@ -143,7 +130,7 @@ def main():
         print(f"{name}: {len(found)} squares, {[sum(s == k for s, _ in found) for k in SQUARES]} by size", flush=True)
         rows = ",\n".join("\t\t" + ", ".join(f"[{s}, Vector({at[0]:.0f}, {at[1]:.0f}, {at[2]:.0f})]" for s, at in found[i:i + 4]) for i in range(0, len(found), 4))
         lines.append(f"\t{name} = [\n{rows}\n\t]")
-    TARGET.write_text("// Written by python3 -m tools.rain.\n::HyperShowers <- {\n" + ",\n".join(lines) + "\n};\n")
+    TARGET.write_text("::HyperShowers <- {\n" + ",\n".join(lines) + "\n};\n")
 
 
 if __name__ == "__main__":

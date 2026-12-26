@@ -1,7 +1,3 @@
-// Light baker for compiled Source maps: soft direct light, any number of bounces, bumped lightmaps.
-// Usage: bake SCENE OUT [ARRAYS]   or, for pictures, bake SCENE OUT LIGHT CAMERAS SKY
-// ARRAYS stand in for those of the scene, such as the lights of another style.
-// SCENE holds named arrays (see scene.py). Units are those of the lightmap: 1.0 is a texture at its own brightness.
 #include <embree4/rtcore.h>
 
 #include <atomic>
@@ -72,7 +68,6 @@ struct Rng {
 };
 
 enum { SKY = 1, SOLID = 2, ALPHA = 4, EMIT = 8, SHOWN = 16 };
-// The machine has other work to do.
 static const unsigned THREADS = 8;
 enum { POINT = 0, SPOT = 1, SUN = 2 };
 
@@ -97,7 +92,6 @@ static size_t tris, recs, light_count;
 static int sky_side;
 static float linear[256];
 static RTCScene scene;
-// A style's own bake leaves out what glows by itself.
 static bool dark;
 
 static V albedo(const Material &m, int tri, float u, float v, float *alpha) {
@@ -178,7 +172,6 @@ static V lookup(const V *light, const Hit &h) {
 	return (p[0] * (1 - fx) + p[right] * fx) * (1 - fy) + (p[down] * (1 - fx) + p[down + right] * fx) * fy;
 }
 
-// Glowing surfaces and what the last pass left on the rest.
 static V leaving(const V *light, const Hit &h) {
 	const Material &m = mats[tri_mat[h.tri]];
 	float alpha;
@@ -197,7 +190,6 @@ static V nearest(V p, int id) {
 	for (int i = 0; i < n; i++)
 		centre += poly_v[first + i] * (1.0f / n);
 	V a = poly_v[first] - centre, b = poly_v[first + 1] - centre, flat = unit(cross(a, b));
-	// Two rounds settle a corner, where the first push leaves the point outside the next side.
 	for (int round = 0; round < 2; round++)
 		for (int i = 0; i < n; i++) {
 			V s = poly_v[first + i], e = poly_v[first + (i + 1) % n], in = unit(cross(flat, e - s));
@@ -246,7 +238,6 @@ static float reach(const Light &l, V from, V &dir, float &dist) {
 	return fall;
 }
 
-// out[0] is the flat light, 1 to 3 the bump directions.
 static void spread(size_t i, V dir, V light, V *out) {
 	float d = dot(dir, rec_n[i]);
 	if (d > 0)
@@ -299,7 +290,6 @@ static bool direct(size_t i, int samples, V *out) {
 			way = way * (1 / std::max(far, 0.01f));
 			if (dot(way, rec_flat[i]) <= 0)
 				continue;
-			// The last units are free: lamps sit inside their fixtures.
 			Hit h = cast(p, way, std::max(far - 2.0f, 0.0f));
 			if (h.tri < 0)
 				spread(i, dir, l.color * fall, out);
@@ -326,13 +316,11 @@ static bool gather(size_t i, int samples, const V *light, uint64_t seed, V *out)
 			continue;
 		good++;
 		V got = !m ? V{} : m->flags & SKY ? sky_light(dir) : leaving(light, h);
-		// A tiny bright spot hit by one ray in a thousand would show as a speck.
 		got = got * std::min(1.0f, 6 / std::max(peak(got), 1e-6f));
 		out[0] += got;
 		if (bumped)
 			for (int k = 0; k < 3; k++) {
 				const float *q = rec_bump + i * 9 + k * 3;
-				// The rays are dense where the flat normal looks, so each is weighed by the bump direction over the flat one.
 				float w = std::max(0.0f, dir.x * q[0] + dir.y * q[1] + dir.z * q[2]) / std::max(0.05f, dot(dir, n));
 				out[k + 1] += got * w;
 			}
@@ -377,7 +365,6 @@ struct Camera {
 	int w, h, samples, pad;
 };
 
-// Pictures without the game: textures times baked light. Each pixel is colour and distance.
 static void view(const char *light_path, const char *out) {
 	std::vector<V> light(recs);
 	FILE *f = fopen(light_path, "rb");
@@ -458,7 +445,6 @@ int main(int argc, char **argv) {
 	});
 	for (int b = 0; b < bounces; b++) {
 		each(recs, ("bounce " + std::to_string(b + 1)).c_str(), [&](size_t i) {
-			// The cubes light no surface.
 			if (rec_kind[i] & 2)
 				return;
 			V out[4];

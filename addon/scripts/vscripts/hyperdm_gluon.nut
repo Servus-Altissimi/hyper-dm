@@ -1,9 +1,7 @@
 const GLUON_DAMAGE = 1024;
 
-// Half-Life's gluon gun, for whoever carries the match's great gun (hyperdm_prize.nut): the same range and splash size, about twice the damage, and it runs dry.
 ::HyperGluon <- {
 	Id = "gluon",
-	// The game has no kill icon for it; this is the energy ball.
 	Icon = "combine_ball",
 	Range = 2048.0,
 	Every = 0.1,
@@ -14,14 +12,11 @@ const GLUON_DAMAGE = 1024;
 	Full = 100.0,
 	Drain = 10.0,
 	Refill = 8.0,
-	// The hum takes over once the wind-up has played.
 	HumAfter = 2.0,
 	ShakeEvery = 1.5,
 	Glow = "70 120 255",
-	// A streaked glow, two strands wound around a thin core, and lightning.
 	Beams = [ { look = "ray", width = 13.0, color = "40 80 255", amount = 200, scroll = 40 }, { look = "coil", width = 7.0, color = "90 160 255", amount = 255, scroll = 25 },
 	          { look = "plain", width = 0.6, color = "120 180 255", amount = 200 }, { look = "plain", width = 0.4, color = "110 150 255", amount = 160, noise = 1.5 } ],
-	// From tools/flares.py.
 	Hit = "hyperdm_gluon_hit",
 	Mouth = "hyperdm_gluon_muzzle",
 	Flare = "sprites/light_glow02_add.vmt",
@@ -30,14 +25,12 @@ const GLUON_DAMAGE = 1024;
 	Left = 0.0,
 	Then = 0.0,
 	Firing = false,
-	// Ran out with the trigger held; it lights again on the next press.
 	Dry = false,
 	Humming = false,
 	Since = 0.0,
 	HurtAt = 0.0,
 	ShakeAt = 0.0,
 	Parts = null,
-	// The beam on the far side of a portal.
 	Beyond = null,
 	Burnt = {}
 }
@@ -105,7 +98,6 @@ function HyperGluon::Burn(p, victim, damage, dir, spot) {
 	victim.TakeDamageEx(::HyperDM.Blame(p, Icon), p, ::HyperPrize.Gun, dir * (Push * damage), spot, damage, GLUON_DAMAGE);
 }
 
-// Half-Life's beam blows its victims apart.
 function HyperGluon::Burst(p) {
 	local id = p.entindex();
 	return id in Burnt && Time() - (delete Burnt[id]) < 0.05;

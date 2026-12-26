@@ -14,7 +14,6 @@ services:
       traefik.http.routers.hyperlyfe-http.entryPoints: http
       traefik.http.routers.hyperlyfe-http.rule: Host(`hyperlyfe.hs.vc`)
       traefik.http.routers.hyperlyfe-http.middlewares: hyperlyfe-https
-      # The game fetches its files over plain http.
       traefik.http.routers.hyperlyfe-dl.entryPoints: http
       traefik.http.routers.hyperlyfe-dl.rule: Host(`hyperlyfe.hs.vc`) && PathPrefix(`/dl/`)
       traefik.http.routers.hyperlyfe.entryPoints: https
@@ -22,14 +21,12 @@ services:
       traefik.http.routers.hyperlyfe.tls: "true"
       traefik.http.routers.hyperlyfe.tls.certresolver: letsencrypt
       traefik.http.services.hyperlyfe.loadbalancer.server.port: "80"
-  # The public server runs on the phone (phone/); this one starts only with --profile game.
   game:
     profiles: [game]
     build: ./game
     container_name: hyperlyfe-game
     restart: unless-stopped
     init: true
-    # The box is busy, and a game server that has to wait stutters.
     cpu_shares: 8192
     environment:
       RCON_PASSWORD: ${RCON_PASSWORD}

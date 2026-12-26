@@ -7,7 +7,6 @@
 	ExposureMax = 1.1,
 	FadeTime = 1.0,
 
-	// Darker edges for everyone. The pack has its own version of this, which also sharpens.
 	Shader = "hyperdm/screen2/picture",
 
 	Base = null,
@@ -34,7 +33,6 @@ function HyperLook::Apply() {
 	}
 }
 
-// A client keeps its picture between maps and starts none while it has one, but it does take the second when told to switch.
 function HyperLook::Treat() {
 	Post = SpawnEntityFromTable("env_screenoverlay", { targetname = "hyperdm_post", OverlayName1 = Shader, OverlayTime1 = -1.0, OverlayName2 = Shader, OverlayTime2 = -1.0 });
 	EntFireByHandle(Post, "StartOverlays", "", 0.1, null, null);

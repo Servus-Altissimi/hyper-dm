@@ -1,9 +1,3 @@
-"""Health, armour, ammunition and the faces beside the kill feed as a model in a player's second gun slot, for a HUD that needs nothing installed.
-
-    python3 -m tools.dials         write it into run/pack
-
-Every digit is a strip on a bone of its own, and the server turns that bone with a pose parameter.
-"""
 import struct
 import xml.etree.ElementTree as ET
 
@@ -14,16 +8,11 @@ from tools import hud, logo, model, vtf
 
 NAME = "models/hyperdm/dials3"
 HOME = "materials/hyperdm/dials3_"
-# Closer than any gun reaches, or the gun would cover it.
 DEPTH = 1.25
-# The game's 480 lines at that depth.
 LINE = 11.25 / 480 * DEPTH / 10
-# How far a bone sinks from 0 to 1; a half float holds it exactly. A step is a tenth of 250/255, and longer than the screen is tall.
 TURN = 16.0
 STEP = TURN * 25 / 255
-# The feed has more pictures than a dial has such steps, so its dials sink this much further and take smaller ones.
 FINE = 2.5
-# Half the narrowest screen, 5:4, and how far a side moves out from there, to 32:9. Also in hyperdm_dials.nut.
 NARROW, REACH = 300, 554
 SEQUENCE, ANIMATION, POSE = 212, 100, 20
 DELTA, RAW_SPOT, BY_POSE = 0x4, 0x1, 0x4000
@@ -31,31 +20,22 @@ DELTA, RAW_SPOT, BY_POSE = 0x4, 0x1, 0x4000
 SHEET = (1024, 256)
 DIGIT, ICON = (48, 96), 64
 TOP = 434
-# Counter: which side it hangs on, how far from that side, and its digits as (x from there, width, down). The icon comes with the first digit.
 COUNTERS = {
     "health": (-1, 16, [(34 + i * 17, 17, 0) for i in range(3)]),
     "suit": (-1, 116, [(34 + i * 17, 17, 0) for i in range(3)]),
     "ammo": (1, 140, [(34 + i * 17, 17, 0) for i in range(3)] + [(88 + i * 10, 10, 7) for i in range(3)]),
     "alt": (1, 206, [(32, 13, 4)]),
 }
-# In the order of the server's steps, above the health.
 TEAMS, TEAM_TOP = ["combine", "rebels"], 408
 DOT, DOT_SIZE = (480, 0, 32, 32), 8
-# Beside the rows of the game's kill feed, whose names end 15 from the edge: the victim's face after them, and the killer's before them, which slides left by the
-# width of the row. FACES and SLIDE are also in the script.
 ROWS, ROW_TOP, ROW_TALL, FACE, EDGE, GAP, SLIDE = 3, 16.3, 18.67, 13, 15.1, 1.4, 420
 FACES = [f"combine_{kind}" for kind in ("soldier", "soldier_prisonguard", "super_soldier")] + ["police"] + [f"male_0{i}" for i in range(1, 10)] + [
     f"female_0{i}" for i in (1, 2, 3, 4, 6, 7)] + ["miku", "hecu", "teto", "gordon"]
 BEHIND = "#303030"
 PORTRAIT, FACE_SHEET = 128, (1024, 512)
 GRAIN = 5.0
-# Half of a 16:9 screen, where the digits look at the screen behind them, and how much of it one sheet covers.
 USUAL, LOOK = 426.7, 1 / 32
-# How bright the red, green and blue behind may be before the digits' own turns dark, and how sharply it does.
-# Red goes first, or teal floors would turn it into the red of low health.
-# So steep that the light of the room, which this shader insists on, makes no difference.
 TURNS, GAIN = (0.1, 0.28, 0.28), 30
-# The first counter, the health, turns red.
 HURT = {"dials3_solid": "dials3_hurtsolid", "dials3_sheet": "dials3_hurt"}
 FLAT = '''"%s"
 {
@@ -115,7 +95,6 @@ def sheet():
 
 
 def faces():
-    """The portraits in art/faces, as plain squares."""
     page = Image.new("RGBA", FACE_SHEET)
     for i, name in enumerate(FACES):
         cell = Image.new("RGBA", (PORTRAIT, PORTRAIT), BEHIND)
@@ -125,7 +104,6 @@ def faces():
 
 
 def quad(x, y, wide, tall, near, cut, sheet=SHEET):
-    """Corners and texture places of a picture, on the 480 line grid with its middle at 0."""
     depth = DEPTH - near
     scale = LINE * depth / DEPTH
     left, right, low, high = -x * scale, -(x + wide) * scale, (240 - y - tall) * scale, (240 - y) * scale
@@ -135,7 +113,6 @@ def quad(x, y, wide, tall, near, cut, sheet=SHEET):
 
 
 def behind(shape, x, y):
-    """Moves the places by whole sheets, which only the look at the screen notices."""
     shape[1][:] += np.floor(np.array([0.5 + x / (2 * USUAL), y / 480]) / LOOK)
     return shape
 
@@ -148,7 +125,6 @@ def mesh(material, parts):
 
 
 def shapes():
-    """The meshes, the parent of every bone after the first, and the dials in order as {name: [(bone, way)]}. A dial at step 0 shows nothing."""
     parents, dials = [0, 0], {"sides": [(1, (0, REACH * LINE, 0)), (2, (0, -REACH * LINE, 0))]}
     parts = {name: [] for name in (*COUNTERS, "faces")}
     apart = USUAL - NARROW
@@ -172,9 +148,7 @@ def shapes():
                 add(name, bone, n + 1, strip, (out + right + broad / 2, TOP - 8))
                 if k == 0:
                     add(name, bone, n + 1, quad(x + 8, TOP + 6, 20, 20, 0.01, (i * ICON, DIGIT[1], ICON, ICON)), (out + 18, TOP - 8))
-    # With the crosshair, which is all there is at the last step.
     left, bone, middle = COUNTERS["health"][1] + 8 - NARROW, dial("team", -1), dial("dot", 0)
-    # One dial turns both, so the crosshair stays in the middle.
     dials["team"] += dials.pop("dot")
     for i in range(len(TEAMS) + 1):
         add("alt", middle, i + 1, quad(-DOT_SIZE / 2, 240 - DOT_SIZE / 2, DOT_SIZE, DOT_SIZE, 0.01, DOT), (0, 228))
@@ -186,7 +160,6 @@ def shapes():
         slide = len(parents)
         dials[f"slide_{row}"] = [(slide, (0, SLIDE * LINE, 0))]
         for name, x, parent in (("killer", right - GAP - FACE, slide), ("victim", right + GAP, None)):
-            # Finer steps of the same length, for more pictures.
             bone = dial(f"{name}_{row}", 1, TURN * FINE, parent)
             for n in range(len(FACES)):
                 cut = n % 8 * PORTRAIT, n // 8 * PORTRAIT, PORTRAIT, PORTRAIT
@@ -200,7 +173,6 @@ def shapes():
 
 
 def animate(mdl, dials):
-    """Gives each dial a pose parameter, which moves its bones."""
     data, count = bytearray(mdl), len(dials)
 
     def add(body):
@@ -214,7 +186,6 @@ def animate(mdl, dials):
     blank = add(b"\0")
     bones = struct.unpack_from("<i", data, 156)[0]
     weights = add(struct.pack(f"<{bones}f", *[1.0] * bones))
-    # Bone 255 ends the list.
     moves = [add(struct.pack("<2Bh", 255, 0, 0))]
     for moved in dials.values():
         body = b"".join(struct.pack("<2Bh3e2x", bone, RAW_SPOT, 0 if i == len(moved) - 1 else 12, *way) for i, (bone, way) in enumerate(moved))
@@ -261,7 +232,6 @@ def build(pack):
     vtf.write(pack / f"{HOME}grain.vtf", np.repeat(noise[..., None], 3, 2))
     red = " ".join(f"{b / a:.2f}" for a, b in zip((255 * part ** (1 / 2.2) for part in TURNS), rgb(hud.BLOOD)))
     red, negative = f'\t"$color2" "[{red}]"\n', NEGATIVE % "_rt_PowerOfTwoFB"
-    # The solid ones come first and hold their place against a gun drawn later, the others smooth the edges.
     looks = {"solid": FLAT % ("VertexLitGeneric", "$alphatest", negative), "sheet": FLAT % ("VertexLitGeneric", "$translucent", negative),
              "hurtsolid": FLAT % ("UnlitGeneric", "$alphatest", red), "hurt": FLAT % ("UnlitGeneric", "$translucent", red), "grain": NOISE,
              **{name: FLAT.replace("dials3_sheet", "dials3_faces") % ("UnlitGeneric", kind, "") for name, kind in (("facesolid", "$alphatest"), ("faces", "$translucent"))}}

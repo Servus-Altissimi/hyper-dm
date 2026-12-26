@@ -1,4 +1,3 @@
-"""The gluon gun: MMod Classic's view model, and a world model with the pack on the back and the gun in the hand."""
 import shutil
 import struct
 from pathlib import Path
@@ -14,12 +13,9 @@ TAU = ROOT / "run/tau/models/w_gauss_suit.mdl"
 SKINS = ("v_egon/v_egon_reference", "v_egon/v_egon_reference_normal", "w_egon/w_egon_reference")
 FOLDERS = ("materials/models/weapons/v_egon", "materials/models/weapons/w_egon")
 SCALE = 0.7
-# Its skin is far darker than those of the other guns.
 LIGHT = 8.0
-# Where the header points at the bones in order of their names, and at a second copy of all bones.
 NAMES, LINEAR = 364, 408 + 16
 HAND, BACK = "ValveBiped.Bip01_R_Hand", "ValveBiped.Bip01_Spine2"
-# From the model's own space to that of the tau cannon, whose hand bone holds it, and to that of a player.
 TO_HAND = np.array([[0, -1, 0, -17], [1, 0, 0, 5], [0, 0, 1, -3]], float)
 TO_BACK = np.array([[1, 0, 0, 0], [0, 1, 0, 11], [0, 0, 1, 36]], float)
 
@@ -29,7 +25,6 @@ def square(m):
 
 
 def bone(mdl, wanted):
-    """The matrix that takes a vertex into a bone's space."""
     count, at = struct.unpack_from("<2i", mdl, 156)
     for start in range(at, at + count * BONE, BONE):
         name = start + struct.unpack_from("<i", mdl, start)[0]
@@ -51,7 +46,6 @@ def angles(m):
 
 
 def pieces(spots, faces):
-    """The piece each vertex belongs to, where vertices on the same spot belong together."""
     ids = {}
     home = [ids.setdefault(tuple(np.round(p, 3)), len(ids)) for p in spots]
     root = list(range(len(ids)))
@@ -84,7 +78,6 @@ def triangles(vtx):
 
 
 def on_the_back(spots, vtx):
-    """How much of each vertex follows the back: all of the pack, none of the gun, and the hose from one to the other."""
     piece = pieces(spots, triangles(vtx))
     share = np.zeros(len(spots))
     for p in set(piece):
@@ -149,13 +142,11 @@ def write_model(mdl, name):
         struct.pack_into("<2i", data, at, add(label.encode() + b"\0") - at, -1)
         struct.pack_into("<3f4f3f", data, at + 32, *rest[:3, 3], *quaternion(rest), *angles(rest))
         struct.pack_into("<12f", data, at + 96, *matrix[:3].ravel())
-        # Offsets to the surface name; the bone moved.
         surface = old + struct.unpack_from("<i", mdl, old + 176)[0]
         struct.pack_into("<i", data, at + 176, surface - at)
     struct.pack_into("<2i", data, 156, 2, bones)
     struct.pack_into("<i", data, NAMES, add(bytes((0, 1))))
     struct.pack_into("<i", data, LINEAR, 0)
-    # The one sequence holds still, so its bones keep the rest pose.
     sequence = struct.unpack_from("<i", mdl, 192)[0]
     struct.pack_into("<i", data, sequence + 156, add(struct.pack("<2f", 1, 1)) - sequence)
     animation = struct.unpack_from("<i", mdl, 184)[0]
@@ -190,5 +181,4 @@ def build(pack):
     worn = skins / f"{SKINS[0]}.vmt"
     mask = '\t"$normalmapalphaenvmapmask" 1\n'
     body = worn.read_text().replace("\r\n", "\n")
-    # MMod sets the mask twice, and the game complains about it.
     worn.write_text(body.replace(mask, "", 1).replace("{", f'{{\n\t"$color2" "[ {LIGHT} {LIGHT} {LIGHT} ]"', 1))

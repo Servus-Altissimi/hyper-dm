@@ -1,4 +1,3 @@
-"""Light entities as the baker's lights and as the game's own list, which lights players and props that move."""
 import numpy as np
 
 from tools.vrad import bsp as b
@@ -18,7 +17,6 @@ def number(entity, key, default=0.0):
 
 
 def aim(entity):
-    """Where a spot or the sun shines. pitch, when set, stands in for the angle and counts upwards."""
     angles = scene.vector(entity.get("angles", "0 0 0"))
     pitch = number(entity, "pitch") or -angles[0]
     yaw = number(entity, "angle") or angles[1]
@@ -27,10 +25,8 @@ def aim(entity):
 
 
 def falloff(entity):
-    """Constant, linear and quadratic parts, and what they do to the brightness, which is meant for 100 units away."""
     half, none = number(entity, "_fifty_percent_distance"), number(entity, "_zero_percent_distance")
     if half:
-        # Twice as dim at half, 256 times at none, and 1 at the lamp.
         none = max(none, half * 1.01)
         q = (255 / none - 1 / half) / (none - half)
         return 1.0, max(1 / half - q * half, 0), max(q, 0), 1.0
@@ -41,7 +37,6 @@ def falloff(entity):
 
 
 def read(entities, size=3.0):
-    """Every light by style: {style: rows of the baker}."""
     out = {0: []}
     for e in entities:
         kind = e["classname"]
@@ -66,7 +61,6 @@ def sun(direction, shade, spread=0.01):
 
 
 def world(bsp, layers, ambient):
-    """The list the game itself reads. ambient is the mean light of the sky."""
     planes, nodes, leaves = bsp.array(b.PLANES, b.PLANE), bsp.array(b.NODES, b.NODE), bsp.array(b.LEAVES, b.LEAF)
 
     def cluster(at):
@@ -92,7 +86,6 @@ def world(bsp, layers, ambient):
 
 
 def sky(shade, side=64):
-    """Light of the sky as six squares: shade(directions) gives it for unit vectors."""
     k = (np.arange(side) + 0.5) / side * 2 - 1
     t, s = np.meshgrid(k, k, indexing="ij")
     one = np.ones_like(s)

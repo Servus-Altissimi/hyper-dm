@@ -1,17 +1,14 @@
-"""Puts the animations of a view model in the order of the game's own, since a server without the pack names them by number."""
 import struct
 
 from tools import corpse, hud, vpk
 
 COUNT, FIRST, LENGTH, SIZE = 188, 192, 76, 212
-# Where an animation points at other data, counted from its own start.
 LABEL, ACTIVITY, BASE = 4, 8, 0
 POINTS = [LABEL, ACTIVITY, 28, 60, 64, 152, 156, 160, 168, 172, 180, 184]
 NEXT, LAYERS, LAYER_AT, LAYER_SIZE = 136, 148, 152, 24
 
 
 def listed(data):
-    """The name and activity of every animation."""
     count, first = struct.unpack_from("<2i", data, COUNT)
 
     def word(at, field):
@@ -22,13 +19,11 @@ def listed(data):
 
 
 def pick(own, stock):
-    """Which of its own animations a model needs at every number: the game's first, by activity, then the rest."""
     left, order = list(range(len(own))), []
     for name, activity in stock:
         same = [i for i in left if own[i][1] == activity]
         found = next((i for i in same if own[i][0] == name), same[0] if same else None)
         if found is None:
-            # The game has one more than the pack: its last likeness again, or the idle.
             found = next((i for i in reversed(range(len(own))) if own[i][1] == activity), 0)
         else:
             left.remove(found)
@@ -64,7 +59,6 @@ def reorder(data, order):
 
 
 def stock():
-    """The game's own view models by path."""
     def view(path):
         return path.startswith("models/weapons/v_") and path.endswith(".mdl")
 

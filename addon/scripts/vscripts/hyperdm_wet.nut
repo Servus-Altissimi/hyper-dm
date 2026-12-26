@@ -1,15 +1,11 @@
-// Steps (hyperdm_steps.nut) and bullets in a puddle splash, and boots stay wet and leave prints for a few steps after.
 ::HyperWet <- {
 	Id = "wet",
 	Sounds = [ "player/footsteps/slosh1.wav", "player/footsteps/slosh2.wav", "player/footsteps/slosh3.wav", "player/footsteps/slosh4.wav" ],
 	Volume = 0.3,
 	Level = 70,
-	// Steps until the boots are dry.
 	Dry = 6,
-	// The feet are this close to the floor of a puddle.
 	Height = 12.0,
 
-	// The sizes of a bullet's splash and of a sprinting foot's.
 	Splash = 5.0,
 	Stomp = 3.0,
 	Fast = 300.0,
@@ -18,11 +14,9 @@
 	Print = "sprites/hyperdm_print.vmt",
 	PrintSize = 0.2,
 	PrintAlpha = 170,
-	// Seconds, in which a print dries in a few steps.
 	PrintLife = 9.0,
 	PrintSteps = 6,
 	PrintMax = 60,
-	// From the middle of the body to a foot.
 	Stance = 5.0,
 
 	Prints = [],

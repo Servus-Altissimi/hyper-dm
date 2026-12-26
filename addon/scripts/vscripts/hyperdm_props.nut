@@ -2,7 +2,6 @@ const JUNK_GROUP = 11;
 const NO_DRAW = 32;
 const ALWAYS_SENT = 131072;
 
-// Bots throw what lies around, and small things never stand in a player's way.
 ::HyperProps <- {
 	Id = "props",
 	ThrowEvery = 5.0,
@@ -13,13 +12,10 @@ const ALWAYS_SENT = 131072;
 	ThrowChance = 60,
 
 	SoftEvery = 0.5,
-	// Junk is at most this long, or has two sides thinner than Thin.
 	Small = 30.0,
 	Thin = 12.0,
-	// Faster than this it hits players again.
 	Rolling = 120.0,
 
-	// Farther than any map is long.
 	Always = 60000.0,
 
 	NextThrow = {},
@@ -28,7 +24,6 @@ const ALWAYS_SENT = 131072;
 	Known = {},
 	Shown = null,
 
-	// A game that missed the word that the walls are off hears it again this long after its player came, by a blink of this length.
 	TellAfter = 3.0,
 	Blink = 0.1,
 	Told = {},
@@ -37,7 +32,6 @@ const ALWAYS_SENT = 131072;
 	TellAt = null,
 	BlinkAt = null,
 
-	// How far around a player a report looks.
 	ReportRange = 700.0
 }
 
@@ -48,7 +42,6 @@ function HyperProps::Junk(prop) {
 	return sides[2] <= Small || sides[1] <= Thin;
 }
 
-// Old maps save work by hiding props behind walls and pieces of map far away, both in plain sight.
 function HyperProps::Show() {
 	Shown = SpawnEntityFromTable("info_target", { targetname = "hyperdm_shown" });
 	Walls("Deactivate");
@@ -70,7 +63,6 @@ function HyperProps::WallsOn() {
 	return on;
 }
 
-// Whatever turned them back on, they do not stay on. A door also shuts the view behind it, gun portals or not.
 function HyperProps::Check() {
 	local on = WallsOn();
 	if (on > 0) {
@@ -108,7 +100,6 @@ function HyperProps::Retell(now) {
 	}
 }
 
-// Writes to the server log what stands around a player who sees something missing.
 function HyperProps::Report(p) {
 	local eye = p.EyePosition(), a = p.EyeAngles(), on = WallsOn(), e = null;
 	local held = ::HyperPortal.Burden(p);
@@ -127,15 +118,12 @@ function HyperProps::Report(p) {
 }
 
 function HyperProps::Meet(prop) {
-	// The engine sends what has this skybox flag to everyone, whether or not it thinks they can see it.
 	prop.AddEFlags(ALWAYS_SENT);
-	// Props fade out with distance, some of them right in front of a player.
 	NetProps.SetPropFloat(prop, "m_fadeMinDist", -1.0);
 	NetProps.SetPropFloat(prop, "m_fadeMaxDist", 0.0);
 	NetProps.SetPropFloat(prop, "m_flFadeScale", 0.0);
 	if (prop.GetClassname() == "prop_physics_respawnable") {
 		prop.ValidateScriptScope();
-		// The game only hides a broken one, and leaves it solid.
 		prop.GetScriptScope().Gone <- function() { EntFireByHandle(self, "Kill", "", 0.0, null, null); };
 		prop.ConnectOutput("OnBreak", "Gone");
 	}
@@ -152,12 +140,10 @@ function HyperProps::Soften() {
 	local seen = {}, broken = [];
 	local prop = null;
 	while ((prop = Entities.FindByClassname(prop, "prop_physics*")) != null) {
-		// Broken before it was met.
 		if (prop.GetClassname() == "prop_physics_respawnable" && (NetProps.GetPropInt(prop, "m_fEffects") & NO_DRAW)) {
 			broken.append(prop);
 			continue;
 		}
-		// Only a lying body's box is meant to be unseen.
 		if ((NetProps.GetPropInt(prop, "m_fEffects") & NO_DRAW) && ::HyperCorpse.Entry(prop) == null) {
 			::HyperDM.Log("props: " + prop.GetModelName() + " was not drawn");
 			prop.SetDrawEnabled(true);

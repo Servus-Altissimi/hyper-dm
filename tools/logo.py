@@ -1,4 +1,3 @@
-"""The mod's logo: in the welcome window instead of the game's own, and as the title of the menu."""
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -18,11 +17,9 @@ from tools import vtf
 LOGO = Path(__file__).resolve().parent.parent / "art/logo/hyperdm_logo.svg"
 SVG = "{http://www.w3.org/2000/svg}"
 FACE = "HyperTitle"
-# The menu writes gameinfo's title, HALF+LIFE', in this font. A font's letter can be 256 dots wide at most, so the letters that come once in it share the logo.
 SLOTS = {"H": ["girl"], "A": ["name-0", "name-1", "kind-0", "kind-1", "kind-2"], "+": ["name-2", "name-3", "kind-3", "kind-4", "kind-5"],
          "I": ["name-4", "kind-6", "kind-7", "kind-8", "kind-9"], "E": ["name-6", "name-7"], "'": ["name-8", "name-9"]}
 EMPTY = "LFdeathmc"
-# One colour only: the girl's hair is what stays open inside her outline.
 INK = "path { fill: #000 !important; stroke: none !important } #rim { stroke: #000 !important } #hair { fill: #fff !important }"
 SCALE = 3
 
@@ -33,7 +30,6 @@ def draw(root, wide, tall):
 
 
 def trace(drawn):
-    """The outlines of a drawing's black, seen as printed on white, as SVG path data."""
     page = Image.new("RGBA", drawn.size, "white")
     page.alpha_composite(drawn)
     bitmap = BytesIO()
@@ -60,7 +56,6 @@ def font(path):
     parts = {char: shapes(names) for char, names in SLOTS.items()}
     starts = [box[0] for _, box, _ in parts.values()] + [max(box[2] for _, box, _ in parts.values())]
     for i, (char, (paths, box, tall)) in enumerate(parts.items()):
-        # potrace counts tenths of a dot.
         size = 1000 / tall
         pen = TTGlyphPen(None)
         for d in paths:
@@ -93,7 +88,6 @@ def picture(folder):
 
 
 def window(text, shape):
-    """The welcome window with the logo in its top."""
     tall = 62
     panel = f'''
 	"HyperLogo"
@@ -115,7 +109,6 @@ def window(text, shape):
 
 
 def scheme(text):
-    """The menu's title in the logo's font."""
     text, count = re.subn(r'(ClientTitleFont\s*{\s*"1"\s*{\s*"name"\s*)"[^"]*"(\s*"tall"\s*)"\d+"', rf'\1"{FACE}"\2"64"', text)
     assert count == 1
     text, count = re.subn(r'("Main\.Title1\.Y"\s*)"\d+"', r'\1"168"', text)

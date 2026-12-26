@@ -1,4 +1,3 @@
-"""The AK47 of the Half-Life 2 beta, from Improved HL2 Beta Weapons."""
 import shutil
 import wave
 from pathlib import Path
@@ -27,7 +26,6 @@ VIEW = f'''"VertexLitGeneric"
 
 
 def mono(path, out):
-    """Sounds with two channels do not fade with distance."""
     with wave.open(str(path)) as f:
         channels, rate = f.getnchannels(), f.getframerate()
         sound = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, channels).mean(1)
@@ -37,7 +35,6 @@ def mono(path, out):
 
 
 def bumps(path, out):
-    """Its normal map comes raw and without smaller copies, so nothing later could shrink it."""
     raw = np.frombuffer(path.read_bytes()[-(1024 * 1024 * 4):], np.uint8).reshape(256, 4, 256, 4, 4)
     vtf.write(out, raw.mean((1, 3))[..., [2, 1, 0, 3]].astype(np.uint8))
 

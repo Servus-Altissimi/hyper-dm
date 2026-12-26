@@ -1,4 +1,3 @@
-"""Builds the statues the materializer leaves of its victims: each body, frozen in one pose and cut down to the flat facets of matter."""
 import numpy as np
 
 from tools import thin, vpk
@@ -9,9 +8,7 @@ from tools.outline import HL2, SKINNED
 
 FACETS = 420
 LOD = 2
-# The face and the hands keep more of their facets.
 WORTH = {"Head": 5.0, "L_Fore": 2.0, "R_Fore": 2.0}
-# Where each bone points, x ahead and y to the left: a step back from the beam, an arm up before the face.
 POSE = {"Chest": (-0.2, 0.0, 1.0), "Hips": (0.05, 0.0, -1.0), "Head": (0.05, 0.25, 1.0),
         "L_Arm": (0.75, 0.45, -0.1), "L_Fore": (0.45, -0.55, 0.75), "R_Arm": (-0.35, -0.7, -0.6), "R_Fore": (0.35, -0.55, -0.45),
         "L_Thigh": (0.45, 0.16, -0.9), "L_Shin": (-0.1, 0.08, -1.0), "R_Thigh": (-0.2, -0.16, -1.0), "R_Shin": (-0.55, -0.1, -0.9)}
@@ -23,7 +20,6 @@ def unit(way):
 
 
 def between(a, b):
-    """The shortest turn from one direction to another."""
     axis, cos = np.cross(a, b), a @ b
     x, y, z = axis
     skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
@@ -31,7 +27,6 @@ def between(a, b):
 
 
 def moves(body):
-    """(turn, shift) of every bone from the pose the model is stored in to POSE."""
     out = []
     for bone in body.bones:
         rest = np.array([0, 0, 1.0]) if bone.parent < 0 else bone.turn[:, 2]
@@ -42,7 +37,6 @@ def moves(body):
 
 
 def posed(body):
-    """All corners of a body in POSE with its feet on the floor, its triangles, and how much each corner matters."""
     move = moves(body)
     spots, normals, faces, worth = [], [], [], []
     for mesh in body.meshes(LOD):
@@ -61,7 +55,6 @@ def carve(body):
     facets = Facets((1, 1, 1))
     for face in faces:
         a, b, c = spots[face]
-        # Triangles are clockwise from outside.
         facets.add((a, b, c), (a + b + c) / 3 + np.cross(b - a, c - a))
     return *facets.mesh(), spots
 
@@ -73,7 +66,6 @@ def build(pack):
     models = pack / "models/hyperdm"
     for old in models.glob("statue_*"):
         old.unlink()
-    # Without skin and clothes, bodies of one build look the same.
     names = [name for name in (*map(short, PLAYERS), *SKINNED) if name != "combine_soldier_prisonguard" and SHARED.get(name[:name.find("_") + 1], name) == name]
     for name in names:
         meshes, skins, spots = carve(Body(*(files[name, ext] for ext in (".mdl", ".vvd", ".dx90.vtx"))))

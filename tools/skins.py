@@ -1,4 +1,3 @@
-"""The skins of the two teams: Kasane Teto, Hatsune Miku, and a grunt and Gordon Freeman of Half-Life, from Garry's Mod player models, made light and moved by the game's own animations."""
 import re
 import struct
 from dataclasses import dataclass
@@ -16,22 +15,16 @@ from tools.remodel import Header, join, strips, thinned, vertices
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "run/workshop/extracted"
 FOLDER = "materials/models/hyperdm/skins"
-# Triangles in each level of detail, and the engine's measure of distance at which it starts.
 DETAIL = [(14000, 0.0), (7500, 10.0), (4000, 20.0), (2200, 35.0), (1300, 60.0)]
-# Where the head starts.
 NECK = 56
-# How much more the head keeps of its triangles and its skin.
 HEAD_WORTH, HEAD_SHARP, EYE_SHARP = 30.0, 1.6, 6.0
 SIDE, OLD_SIDE = 2048, 512
-# Pixels of skin around each patch, so that small copies of the texture do not bleed.
 GAP = 6
-# A citizen of the same build lends the animations and the points that things attach to.
 CITIZENS = "models/humans/group03/"
 MOVES = ("shared", "ss", "gestures", "postures")
 BIP = "ValveBiped.Bip01_"
 HEAD, HAND = f"{BIP}Head1", f"{BIP}R_Hand"
 HITBOX, ATTACHMENT = 68, 92
-# What the engine lets fall in one body, and how much heavier than its maker it should be.
 SOLIDS, WEIGHT = 24, 3.0
 HELD = {"ValveBiped.Anim_Attachment_RH": HAND, "ValveBiped.Anim_Attachment_LH": f"{BIP}L_Hand", "ValveBiped.forward": HEAD}
 LIMBS = {"L_Toe0": 6, "R_Toe0": 7}
@@ -69,18 +62,12 @@ OLD_SKIN = '''"VertexLitGeneric"
 class Look:
     model: str
     skins: str
-    # The middle of the eyes, in the model's own space.
     eyes: tuple
-    # Faces it can pull, which only show while it does, and glassy layers over the face.
     masks: set
-    # Teto's is clear around the iris, with white behind it.
     eye: str
-    # The skin of the arms, and how far out along them the sleeves hide it.
     arms: tuple = None
-    # From how low the body under the skirt shows a missing texture, up to the top of the skirt.
     censor: float = None
     version: str = ""
-    # A man of Half-Life, with few triangles and small textures.
     old: bool = False
 
     @property
@@ -89,7 +76,6 @@ class Look:
 
     @property
     def body(self):
-        """The citizen of the same build."""
         return "male_07" if self.old else "female_02"
 
 
@@ -101,7 +87,6 @@ LOOKS = {
     "hecu": Look("107768377/models/player/hl1/hgrunt", "1399300695/materials/models/hgrunt", (0, -5.0, 64.0), set(), "", old=True),
     "gordon": Look("2048703725/models/halflife1/gordon_freeman_pm", "2048703725/materials/models/humangrunt/drfreeman", (0, -5.0, 66.0), {"player_inmouth1", "player_teeth1"}, "", old=True),
 }
-# What the body under a skirt hangs on, and its width. Miku's bottom has bones of its own, outside the skeleton.
 HIPS, BUTT, HIP_WIDE, SQUARE = ("Pelvis", "L_Thigh", "R_Thigh", "Spine"), ("Butt_L", "Butt_R"), 6.5, 1.6
 
 
@@ -118,7 +103,6 @@ def picture(path, clear=False):
 
 
 def patches(mesh):
-    """The separate pieces of a mesh's skin. Returns the piece of every corner, and moves pieces that lie past the edge back onto the texture."""
     root = list(range(len(mesh.spots)))
 
     def find(i):
@@ -144,7 +128,6 @@ def overlap(a, b):
 
 
 def boxes(mesh, piece, size):
-    """Pieces that share pixels go into one box. Returns [(x, y, right, bottom in pixels, pieces)]."""
     out = []
     for p in np.unique(piece):
         marks = mesh.marks[piece == p] * size
@@ -158,7 +141,6 @@ def boxes(mesh, piece, size):
 
 
 def sharpness(mesh, own, size):
-    """Pixels of the texture for each unit of the surface."""
     faces = mesh.faces[own[mesh.faces[:, 0]]]
     a, b, c = (mesh.spots[faces[:, i]] for i in range(3))
     area = np.linalg.norm(np.cross(b - a, c - a), axis=1).sum()
@@ -168,7 +150,6 @@ def sharpness(mesh, own, size):
 
 
 def lay(sizes, side):
-    """Lays boxes on the texture, largest first, each in the tightest gap that is left. Returns their corners, or None when they do not fit."""
     spots = [None] * len(sizes)
     gaps = [(0, 0, side, side)]
     for i in sorted(range(len(sizes)), key=lambda i: -max(sizes[i])):
@@ -189,7 +170,6 @@ def lay(sizes, side):
 
 
 def atlas(meshes, look):
-    """One texture for all meshes, with their marks moved to it."""
     pictures = {name: picture(SOURCE / look.skins / f"{name}.vtf", name == look.eye) for name in {mesh.material for mesh in meshes}}
     parts = []
     for mesh in meshes:
@@ -216,7 +196,6 @@ def atlas(meshes, look):
         left, top = origin - GAP * scale
         whole = np.floor([left, top]).astype(int)
         span = np.ceil([left + wide * scale[0], top + tall * scale[1]]).astype(int) - whole + 1
-        # Past its edge a texture starts again.
         raw = np.asarray(source)
         cut = raw[np.arange(whole[1], whole[1] + span[1])[:, None] % raw.shape[0], np.arange(whole[0], whole[0] + span[0])[None] % raw.shape[1]]
         start = np.array([left, top]) - whole
@@ -228,15 +207,12 @@ def atlas(meshes, look):
 
 
 def bare(meshes, skin, near, far):
-    """Takes away the arms inside the sleeves, which would stick out where there is little detail."""
     arms = next(mesh for mesh in meshes if mesh.material == skin)
     out = np.abs(arms.spots[:, 0])[arms.faces]
     arms.faces = arms.faces[~((out > near) & (out < far)).all(1)]
 
 
 def censor(image, meshes, bones, low):
-    """Paints a missing texture over the body under a skirt, in squares that are even on the body.
-    All of it up to the waist, since a body that falls bends its hips through the skirt."""
     hips = {i for i, (name, *_) in enumerate(bones) if name.startswith(BIP) and name.removeprefix(BIP).startswith(HIPS) or name in BUTT}
     skirt = {i for i, (name, *_) in enumerate(bones) if name.startswith("Skirt")}
     top = max(mesh.spots[v, 2] for mesh in meshes for v, weights in enumerate(mesh.weights) if any(bone in skirt for bone, share in weights if share > 0.05))
@@ -254,7 +230,6 @@ def censor(image, meshes, bones, low):
                 continue
             v = ((x - a[0]) * (c - a)[1] - (y - a[1]) * (c - a)[0]) / area
             w = ((y - a[1]) * (b - a)[0] - (x - a[0]) * (b - a)[1]) / area
-            # A pixel further, so that no skin shows along the edges.
             edge = np.sqrt(((b - a) ** 2).sum() + ((c - a) ** 2).sum()) / abs(area)
             hit = (v > -edge) & (w > -edge) & (v + w < 1 + edge)
             spot = mesh.spots[face[0]] + v[..., None] * (mesh.spots[face[1]] - mesh.spots[face[0]]) + w[..., None] * (mesh.spots[face[2]] - mesh.spots[face[0]])
@@ -273,7 +248,6 @@ def frame(turn, spot):
 
 
 def points(stock, bones, eyes):
-    """The points on a citizen that things attach to, moved to our own bones. Returns [(name, bone, matrix)]."""
     theirs = read_bones(stock)
     ours = {name: (i, frame(turn, spot)) for i, (name, _, spot, turn) in enumerate(bones)}
     places = {name: frame(turn, spot) for name, _, spot, turn in theirs}
@@ -294,7 +268,6 @@ def points(stock, bones, eyes):
 
 
 def targets(header, bones):
-    """What a shot can hit: the body and not the hair."""
     sets = header.get("i", 176)[0]
     _, count, at = header.get("3i", sets)
     hits = b""
@@ -311,7 +284,6 @@ def write_mdl(source, name, shape, look):
     bones = read_bones(source)
     header.blank()
     header.data[80:128] = stock[80:128]
-    # Flags and settings of the old meshes.
     header.set("I", 152, 0)
     header.set("i", 316, 0)
     targets(header, bones)
@@ -333,7 +305,6 @@ def write_mdl(source, name, shape, look):
 
 
 def limp(phy, weight):
-    """The falling body with what the engine takes: no toes, and only the upper hair. Weighs as much as a citizen."""
     size, kind, count, checksum = struct.unpack_from("<4i", phy)
     solids, at = [], size
     for _ in range(count):
@@ -370,7 +341,6 @@ def build(pack, names=tuple(LOOKS)):
         skin = atlas(meshes, look)
         if look.censor:
             skin = censor(skin, meshes, read_bones(mdl), look.censor)
-        # Players keep a large file they once downloaded, so a changed skin needs a new name.
         texture = f"{name}{look.version}"
         vtf.write(folder / f"{texture}.vtf", skin)
         (folder / f"{name}.vmt").write_text((OLD_SKIN if look.old else SKIN).replace("NAME", texture))

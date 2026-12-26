@@ -1,5 +1,4 @@
 #!/bin/bash
-# Updates the game, puts the mod in and starts it. It ends when Steam says there is a new version, and Docker starts it again.
 ~/steamcmd/steamcmd.sh +force_install_dir /game +login anonymous +app_update 232370 +quit
 ln -sfn ~/steamcmd/linux64 ~/.steam/sdk64
 cp -r /mod/. /game/hl2mp/custom/

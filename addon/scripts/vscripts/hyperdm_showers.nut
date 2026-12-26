@@ -1,4 +1,3 @@
-// Written by python3 -m tools.rain.
 ::HyperShowers <- {
 	overwatch = [
 		[8, Vector(4960, 4800, 0)], [8, Vector(4800, 5056, -4)], [8, Vector(5056, 5248, -4)], [8, Vector(5088, 5504, -4)],

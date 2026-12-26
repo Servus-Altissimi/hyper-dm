@@ -1,8 +1,3 @@
-"""Light shafts through the openings of a map, the way Valve sets them: one of its own models at every window, widening
-into the room and hardly brighter than the air. The server places them, so nobody has to download a map again.
-
-    python3 -m tools.shafts            write the list for the script
-"""
 import numpy as np
 from scipy import ndimage
 
@@ -15,26 +10,20 @@ TARGET = light.ROOT / "addon/scripts/vscripts/hyperdm_windows.nut"
 STEP = 8
 CELL = 128
 REACH = 1000
-# The openings whose light looked right in the game, seen by eye. The search also finds gaps between beams and other places in the open.
 GOOD = {
     "lockdown": [(-2712, 1663, 165), (-2712, 2431, 165), (-2712, 2751, 165)],
     "powerhouse": [(558, 292, 253), (555, -148, 246), (556, -511, 224), (555, 3, 251), (557, 443, 243), (1101, -926, 264), (1099, -785, 266)],
     "steamlab": [(-1587, 1719, 1264), (-1588, 1912, 1303), (-1586, 2039, 1244)],
 }
-# Cells of the grid that a patch of sun has at least and at most.
 SMALL, LARGE = 20, 6000
-# How far the edge of an opening may be off a plane, and the space between two openings.
 FLAT, NEAR = 14, 56
 WIDEST = 360
 OUTSIDE = 24
-# A shaft may be this much wider than its window to come closer to the floor.
 STRETCH = 1.4
-# Widths at the window and lengths of the models that the game ships.
 MODELS = [(64, 128), (64, 256), (128, 128), (128, 256), (128, 384), (128, 512), (256, 384), (256, 512)]
 
 
 def meets(points, way, tris):
-    """How far along way each point meets a triangle, or infinity. All rays are parallel, so triangles are sorted by where the rays pass."""
     x = scene.unit(np.cross(way, (0, 0, 1) if abs(way[2]) < 0.9 else (1, 0, 0)))
     y = np.cross(way, x)
     flat, deep = tris @ np.stack([x, y], 1), tris @ way
@@ -65,7 +54,6 @@ def solid(world):
 
 
 def openings(bsp, world, towards):
-    """Where sun that reaches a roofed floor comes in: [(points on the opening, how far they are from the floor)]."""
     points = set()
     for z, group in floors(bsp).items():
         for _, outline in group:
@@ -76,7 +64,6 @@ def openings(bsp, world, towards):
     at, tris, up = np.array(sorted(points), float) + [0, 0, 2], solid(world), np.array([0, 0, 1.0])
     at = at[hits(at, up, tris)]
     at = at[~hits(at, -towards, tris)]
-    # Walks each ray up to where nothing covers it any more.
     far, inner = np.full(len(at), np.inf), np.ones(len(at), bool)
     for d in np.arange(STRIDE, REACH, STRIDE):
         rows = np.flatnonzero(inner)
@@ -100,7 +87,6 @@ def openings(bsp, world, towards):
 
 
 def frame(points):
-    """The flat opening whose edge the points are on: (centre, normal), or None when they are not on one."""
     for _ in range(4):
         middle = np.median(points, 0)
         _, _, axes = np.linalg.svd(points - points.mean(0), full_matrices=False)
@@ -118,10 +104,6 @@ def frame(points):
 
 
 def openings(bsp, world, towards):
-    """Where the sun on a floor comes in: [(centre of the opening, its width, how far it is from the floor)].
-
-    The rays that just miss a patch of sun end on the frame that shaped it.
-    """
     tris, side, found = solid(world), scene.unit(np.cross(towards, (0, 0, 1.0))), []
     for z, group in floors(bsp).items():
         cells = set()
@@ -140,7 +122,6 @@ def openings(bsp, world, towards):
         lit, depth = np.zeros(size, bool), np.full(size, np.nan)
         lit[tuple((cells - corner).T)] = np.isinf(far)
         depth[tuple((cells - corner).T)] = np.where(np.isinf(far), np.nan, far)
-        # The bars of a window do not part its patch.
         labels, count = ndimage.label(ndimage.binary_closing(lit, np.ones((3, 3))), np.ones((3, 3)))
         for n in range(1, count + 1):
             patch = labels == n
@@ -154,7 +135,6 @@ def openings(bsp, world, towards):
             if not (flat := frame(edge)):
                 continue
             middle = np.append((np.argwhere(patch).mean(0) + corner) * STEP, z)
-            # Where the middle ray of the patch crosses the opening.
             slant = towards @ flat[1]
             if abs(slant) < 0.15:
                 continue
@@ -163,12 +143,10 @@ def openings(bsp, world, towards):
             if 90 <= long <= REACH:
                 found.append((middle - towards * long, np.ptp(across) + STEP, long))
     found.sort(key=lambda one: -one[1])
-    # One opening can light several floors.
     return [one for i, one in enumerate(found) if all(np.linalg.norm(one[0] - other[0]) > NEAR for other in found[:i])]
 
 
 def place(found, towards):
-    """Shafts for the openings: [(model, scale, origin)]. Each starts a little outside, so that its end does not show."""
     out = []
     for middle, wide, long in found:
         if wide > WIDEST:
@@ -193,7 +171,7 @@ def main():
         angles = f"QAngle({np.degrees(np.arccos(up[2])):.1f}, {np.degrees(np.arctan2(up[1], up[0])):.1f}, 0)"
         rows = ",\n".join(f"\t\t\t[\"{model}\", {scale:.2f}, Vector({at[0]:.0f}, {at[1]:.0f}, {at[2]:.0f})]" for model, scale, at in shafts)
         lines.append(f"\t{name} = {{\n\t\tangles = {angles},\n\t\tcolor = [{', '.join(str(c) for c in look.sun)}],\n\t\tplaces = [\n{rows}\n\t\t]\n\t}}")
-    TARGET.write_text("// Written by python3 -m tools.shafts.\n::HyperWindows <- {\n" + ",\n".join(lines) + "\n};\n")
+    TARGET.write_text("::HyperWindows <- {\n" + ",\n".join(lines) + "\n};\n")
 
 
 if __name__ == "__main__":

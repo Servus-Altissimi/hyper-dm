@@ -1,4 +1,3 @@
-// Written by python3 -m tools.shafts.
 ::HyperWindows <- {
 	lockdown = {
 		angles = QAngle(66.0, 20.0, 0),

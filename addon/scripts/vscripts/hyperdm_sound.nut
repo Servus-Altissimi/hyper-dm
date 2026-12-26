@@ -1,20 +1,15 @@
 const STOP_SOUND = 4;
 
-// What a player hears of the match: the Overwatch counts down, Half-Life's theme plays over the final stretch, and a heart beats at low health.
 ::HyperSound <- {
 	Id = "sound",
 	Every = 0.25,
-	// Seconds left, and the line for it.
 	Lines = [ { left = 180.0, sound = "npc/overwatch/cityvoice/fcitadel_3minutestosingularity.wav" }, { left = 60.0, sound = "npc/overwatch/cityvoice/fcitadel_1minutetosingularity.wav" } ],
-	// "Hazardous Environments", as long as the stretch it covers.
 	Theme = "#music/hl1_song11.mp3",
 	Final = 35.0,
-	// It also starts when a team is this close to the goal.
 	Close = 10,
 	ThemeVolume = 0.6,
 	Heart = "player/heartbeat1.wav",
 	Weak = 30,
-	// Seconds between beats, from barely weak to nearly dead.
 	Beat = [ 1.1, 0.6 ],
 
 	At = 0.0,
@@ -45,7 +40,6 @@ function HyperSound::Announce(left) {
 	local due = null;
 	while (Said < Lines.len() && left <= Lines[Said].left)
 		due = Lines[Said++];
-	// A line whose moment passed unseen, on a short match, stays unsaid.
 	if (due != null && left > due.left - 5.0)
 		All(due.sound, 6, 0.8);
 }
@@ -66,7 +60,6 @@ function HyperSound::Tick(now) {
 	if (now < At)
 		return;
 	if (::HyperWin.Winner != null) {
-		// The winner has a tune of its own.
 		if (Themed)
 			All(Theme, 0, 0.0, STOP_SOUND);
 		Themed = false;

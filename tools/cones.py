@@ -1,11 +1,9 @@
-"""Cones of light one can see under lamps."""
 import numpy as np
 
 from tools.vrad import lights, scene
 
 
 def add(entities, most):
-    """A visible cone for lamps that shine down and have none."""
     have = [scene.vector(e["origin"]) for e in entities if e["classname"] == "point_spotlight"]
     out = []
     for e in sorted((e for e in entities if e["classname"] == "light_spot"), key=lambda e: -float(e["_light"].split()[3])):

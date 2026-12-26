@@ -1,24 +1,19 @@
 const STATUE_GROUP = 11;
-// Stands still until a gravity gun takes hold of it.
 const STATUE_STILL = 72;
 
-// The ray of the materializer (hyperdm_matter.nut), and the statues of matter it turns its victims into. They stand until someone breaks them.
 ::HyperStatue <- {
 	Id = "statue",
-	// From tools/statue.py. Bodies of one build share a statue.
 	Path = "models/hyperdm/statue_",
 	Models = [ "male_07", "female_02", "combine_soldier", "combine_super_soldier", "police", "teto", "miku", "gordon", "hecu" ],
 	Shared = { male_ = "male_07", female_ = "female_02", combine_soldier_prisonguard = "combine_soldier" },
 	Health = 40,
 	Max = 24,
-	// Nobody gets stuck in a new one: it is solid to players once none is this close.
 	Clear = 44.0,
 	Sounds = { Make = "physics/glass/glass_impact_hard1.wav", Break = "physics/glass/glass_sheet_break1.wav" },
 
 	Standing = []
 }
 
-// The gluon gun's beam in the colour of matter, a little weaker. What it changes while it runs has to be listed here, or it would change the gluon gun's.
 ::HyperStatue.Ray <- {
 	Damage = 26,
 	Splash = 9,
@@ -80,7 +75,6 @@ function HyperStatue::Look(model) {
 	return Models.find(name) == null ? null : Path + name + ".mdl";
 }
 
-// The ray that made a statue leaves it whole until the trigger is let go.
 function HyperStatue::New(ent) {
 	foreach (s in Standing)
 		if (s.ent == ent)
@@ -88,7 +82,6 @@ function HyperStatue::New(ent) {
 	return false;
 }
 
-// Puts a statue in the place of whoever the ray has just killed. Returns whether it did.
 function HyperStatue::Make(p) {
 	local look = Ray.Burst(p) ? Look(p.GetModelName()) : null;
 	if (look == null)
@@ -113,7 +106,6 @@ function HyperStatue::Make(p) {
 	return true;
 }
 
-// The client makes the splinters. HL2DM keeps a broken prop around, so it has to go by hand.
 function HyperStatue::Shatter(ent) {
 	EmitSoundOn(Sounds.Break, ent);
 	EntFireByHandle(ent, "Kill", "", 0.0, null, null);

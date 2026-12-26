@@ -1,4 +1,3 @@
-"""The portal gun, from the Portal 2 version of the Aperture Science Handheld Portal Device addon, and the portals it opens."""
 import shutil
 import struct
 import tempfile
@@ -22,22 +21,17 @@ GLASS = 0.9
 GRAIN = 0.7
 SOUNDS = {"shoot_blue": "portalgun_shoot_blue1", "shoot_orange": "portalgun_shoot_red1", "invalid": "portal_invalid_surface3", "open": "portal_open1", "close": "portal_close1",
           "enter": "portal_enter1"}
-# Half the size of a portal: the hole in hyperdm_portal.nut, and the glow around it.
 WIDE, TALL, RIM = 32, 56, 1.15
 SIDE = 256
 TURN = 40
-# The widest the camera at the exit sees: the first of Fovs in hyperdm_portal.nut.
 FOV = 110
-# From the middle of a standing player to the eyes.
 EYE = 28
 EDGES = 48
 COLORS = {"blue": (30, 130, 255), "orange": (255, 125, 15)}
-# Waves around the rim: how many, how strong, where they start.
 WAVES = ((3, 0.5, 0.4), (5, 0.35, 2.1), (8, 0.3, 4.4), (13, 0.25, 1.3))
 
 
 def without_potato(mdl, vvd, vtx):
-    """Drops the second body part, a talking potato that is never shown, along with its half of the vertices."""
     count, bodies = struct.unpack_from("<2i", mdl, 232)
     models = bodies + struct.unpack_from("<i", mdl, bodies + 12)[0]
     keep = struct.unpack_from("<i", mdl, models + 80)[0]
@@ -90,7 +84,6 @@ def gun(pack):
 
 
 def glow(mdl):
-    """Makes the gun's other two skins colour its glass, where the addon has them stripe its shell."""
     mdl = bytearray(mdl)
     count, _, _, _, refs, families, at = struct.unpack_from("<7i", mdl, 204)
     assert (count, refs, families) == (5, 5, 3)
@@ -99,7 +92,6 @@ def glow(mdl):
 
 
 def plain():
-    """The gun in the world in little detail, for its outline: vertices less than a unit apart become one."""
     [mesh] = read_meshes(*((MODELS / f"w_portalgun_hl2{ext}").read_bytes() for ext in (".mdl", ".vvd", ".dx90.vtx")), 0)
     _, home = np.unique(np.round(mesh.spots / GRAIN).astype(int), axis=0, return_inverse=True)
     home = home.ravel()
@@ -122,7 +114,6 @@ def sounds(pack):
             channels, width, rate, count, *_ = source.getparams()
             assert width == 2
             wav = np.frombuffer(source.readframes(count), "<i2").reshape(-1, channels).mean(1)
-        # Mono, so that it comes from a place in the world.
         step = 2 if rate > 30000 else 1
         wav = (wav[:len(wav) // step * step].reshape(-1, step).mean(1)).astype("<i2")
         with wave.open(str(out / f"{ours}.wav"), "wb") as made:
@@ -131,7 +122,6 @@ def sounds(pack):
 
 
 def surface(color, filled):
-    """A round picture that the model stretches to an oval: a hot rim, and black within, or nothing within when not filled."""
     across = (np.arange(SIDE) + 0.5) / SIDE * 2 - 1
     x, y = np.meshgrid(across * RIM, across * RIM)
     far, turn = np.hypot(x, y), np.arctan2(y, x)
@@ -148,8 +138,6 @@ def surface(color, filled):
 
 
 def window():
-    """The material that makes a window of the live camera at the exit. The game works out where the player's own eye is from the portal, each frame:
-    $left, $up and $out are the portal's axes, sent once by hyperdm_portal.nut, and what is seen through a place on the wall depends on the eye alone."""
     steps = []
 
     def step(proxy, result, **keys):
@@ -161,7 +149,6 @@ def window():
     step("Add", "$rel", srcVar1="$rel", srcVar2="$lift")
     for axis in ("left", "up", "out"):
         step("Multiply", "$part", srcVar1="$rel", srcVar2=f"${axis}")
-        # Only the inputs of a ramp can read one number of three.
         for k, number in enumerate("abc"):
             step("LinearRamp", f"${number}", rate="0.0", initialValue=f"$part[{k}]")
         step("Add", f"$to{axis}", srcVar1="$a", srcVar2="$b")
@@ -197,7 +184,6 @@ def hole(pack):
     folder = pack / "materials/hyperdm"
     folder.mkdir(parents=True, exist_ok=True)
     names = [f"portal_{name}{state}" for state in ("", "_shut") for name in COLORS]
-    # Bands around the gun's tube, that meet themselves at the edges.
     band = 0.45 + 0.3 * np.cos(np.arange(64) * 2 * np.pi / 64) + 0.25 * np.cos(np.arange(64) * 6 * np.pi / 64 + 1)
     vtf.write(folder / "portal_glow.vtf", np.dstack([np.tile(band[:, None] * 255, (1, 64)).clip(0, 255)] * 3).astype(np.uint8))
     for name in names:
@@ -220,7 +206,6 @@ def hole(pack):
     turn = np.arange(EDGES) * 2 * np.pi / EDGES
     edge = np.stack([np.zeros(EDGES), np.cos(turn) * WIDE * 0.95, np.sin(turn) * TALL * 0.95], 1)
     spots = np.vstack([np.zeros(3), edge])
-    # The place on the wall itself, in units of the camera's picture one unit away: portal_see turns that into what is behind it.
     places = np.stack([spots[:, 1], -spots[:, 2]], 1) / (2 * np.tan(np.radians(FOV) / 2))
     fan = np.array([(0, 1 + (k + 1) % EDGES, 1 + k) for k in range(EDGES)])
     opening = Mesh("portal_none", spots, np.tile([1.0, 0, 0], (EDGES + 1, 1)), places, fan)

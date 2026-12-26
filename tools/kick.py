@@ -1,14 +1,9 @@
-"""Stronger kicks for a gun's fire animations: the gun and both arms swing back and up as one.
-
-The client starts an animation about a tenth of a second in, so the kick stands from the first frame and swings back after that.
-"""
 import struct
 
 import numpy as np
 
 BONE, ANIM = 216, 100
 ANIMPOS, ANIMROT, RAWPOS, RAWROT2 = 4, 8, 1, 32
-# How much of the kick is left in each frame.
 SWING = (1, 1, 1, 0.9, 0.6, 0.35, 0.15, 0.05)
 
 
@@ -29,7 +24,6 @@ def curves(data, at, base, scale, frames):
 
 
 def early(data, at, frames):
-    """The moving part of a bone's three axes, one frame sooner."""
     offsets, head, body = struct.unpack_from("<3h", data, at), [], b""
     for offset in offsets:
         head.append(6 + len(body) if offset else 0)
@@ -39,7 +33,6 @@ def early(data, at, frames):
 
 
 def joined(a, b):
-    """Two sets of axes in one entry; the offsets of each count from its own start."""
     (one, first), (two, second) = a, b
     return struct.pack("<6h", *(v + 6 if v else 0 for v in one), *(v + len(first) if v else 0 for v in two)) + first + second
 
@@ -81,12 +74,10 @@ def pack(rows, base, scale):
 
 
 def build(path, kicks):
-    """`kicks` holds for each animation the units back and the degrees up."""
     data = bytearray(path.read_bytes())
     count, bones = struct.unpack_from("<2i", data, 156)
     total, anims = struct.unpack_from("<2i", data, 180)
     label = lambda at: data[at:data.index(b"\0", at)].decode("latin1")
-    # The game reads the scales from a second table.
     second, = struct.unpack_from("<i", data, 400)
     linear = second + struct.unpack_from("<i", data, second + 16)[0]
     copied = linear + struct.unpack_from("<i", data, linear + 32)[0]
@@ -110,7 +101,6 @@ def build(path, kicks):
             entries.append((bone, flags, body))
             if bone in roots:
                 if flags & RAWROT2:
-                    # The arms stand still in every animation of the gun, so nothing else reads this scale.
                     for scale in (bones + bone * BONE + 84, copied + bone * 12):
                         struct.pack_into("<3f", data, scale, *[1e-4] * 3)
                 rest = struct.unpack_from("<3f", data, bones + bone * BONE + 32), struct.unpack_from("<3f", data, bones + bone * BONE + 72)

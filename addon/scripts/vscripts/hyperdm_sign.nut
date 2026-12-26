@@ -1,8 +1,6 @@
-// The mod's logo, painted on a wall of every map. The paint comes from tools/sign.py.
 ::HyperSign <- {
 	Id = "sign",
 	Model = "models/hyperdm/sign.mdl",
-	// The middle of the paint, and where it faces.
 	Spots = {
 		lockdown = [ Vector(-3532.21, 4383.97, 247), -90 ],
 		overwatch = [ Vector(8319.97, 6875.96, 119), 180 ],

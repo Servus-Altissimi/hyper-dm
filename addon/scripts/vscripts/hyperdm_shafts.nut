@@ -2,12 +2,10 @@
 	Id = "shafts",
 	Path = "models/effects/vol_light",
 	Strength = 0.45,
-	// With more than this many they overlap, and each one gets fainter.
 	Crowd = 12,
 	FadeFrom = 1800,
 	FadeTo = 2400,
 
-	// A player this far on either side of an opening and this close under its middle walks through it.
 	Walk = 40.0,
 	Sill = 130.0,
 
@@ -15,7 +13,6 @@
 	DustAlpha = 70,
 	DustSize = 0.14,
 	DustRate = 7,
-	// Units a second, and how far a speck falls before it is gone.
 	DustSpeed = 2.5,
 	DustFall = 30,
 
@@ -35,7 +32,6 @@ function HyperShafts::Precache() {
 	PrecacheModel(Dust);
 }
 
-// Whether a player can walk through from this side. Light through a doorway looks like a ray out of nowhere.
 function HyperShafts::Passes(at, way) {
 	local from = at - way * Walk, down = { start = from, end = from - Vector(0, 0, Sill), mask = HyperMask.SOLID };
 	TraceLineEx(down);
@@ -52,7 +48,6 @@ function HyperShafts::Doorway(at, angles) {
 	return Passes(at, way) && Passes(at, way * -1.0);
 }
 
-// Specks that sink slowly through the middle of a shaft.
 function HyperShafts::Motes(place, angles, color) {
 	local size = split(place[0], "x"), wide = size[0].tofloat() * place[1], long = size[1].tofloat() * place[1];
 	SpawnEntityFromTable("env_smokestack", { origin = place[2] - angles.Up() * (long * 0.45) + Vector(0, 0, DustFall * 0.5), angles = QAngle(180, 0, 0), InitialState = 1, SmokeMaterial = Dust,

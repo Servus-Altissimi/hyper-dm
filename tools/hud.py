@@ -18,7 +18,6 @@ from tools import logo, shader, vpk, vtf
 from tools.outline import HL2
 
 ROOT = Path(__file__).resolve().parent.parent
-# Also in hyperdm_hud.nut. Players keep what they once downloaded, so changed pictures need a new folder.
 SCREEN = "hyperdm/screen3"
 ART = ROOT / "art/hud"
 SVG = "{http://www.w3.org/2000/svg}"
@@ -29,29 +28,24 @@ BONE = "225 215 195"
 AMBER = "255 176 60"
 BLOOD = "215 45 35"
 PANEL = "18 15 13"
-# What the layers below turn into the negative of the scene: lighter on dark, darker on bright. The other two do so in amber and red.
 INK = "72 72 72 255"
 FLASH = "82 56 16 255"
 HURT = "80 12 9 255"
 
-# Element: values, on the game's 480 line grid. The words are out of sight, since everything has its icon.
 PLATE = {"ypos": 434, "tall": 32, "PaintBackgroundType": 1, "bgcolor_override": INK, "fgcolor_override": INK, "digit_ypos": 5, "text_xpos": 999}
 LAYOUT = {
     "HudHealth": {**PLATE, "xpos": 16, "wide": 96, "Texture1": "vgui/hyperdm/plate_health", "digit_xpos": 32},
     "HudSuit": {**PLATE, "xpos": 116, "wide": 96, "Texture1": "vgui/hyperdm/plate_suit", "digit_xpos": 32},
     "HudAmmo": {**PLATE, "xpos": "r140", "wide": 124, "Texture1": "vgui/hyperdm/plate_ammo", "digit_xpos": 32, "digit2_xpos": 86, "digit2_ypos": 14},
     "HudAmmoSecondary": {**PLATE, "xpos": "r206", "wide": 62, "Texture1": "vgui/hyperdm/plate_alt", "digit_xpos": 32},
-    # Running costs nothing, so its bar tells nothing.
     "HudSuitPower": {"wide": 0, "tall": 0, "PaintBackgroundType": 0},
     "HudFlashlight": {"xpos": 218, "ypos": 442, "PaintBackgroundType": 0},
-    # Below the layers, or they would light up its red where the digits are.
     "HudDamageIndicator": {"zpos": -20},
     "TeamDisplay": {"xpos": 9999},
     "HudSquadStatus": {"xpos": 9999},
     "HudPosture": {"xpos": 9999},
     "HudWeaponSelection": {"SmallBoxSize": 28, "LargeBoxWide": 104, "LargeBoxTall": 72, "TextYPos": 56, "BoxGap": 4},
 }
-# Pictures under and over the digits, by depth. See art/shaders/hud.h.
 LAYERS = {"HyperUnder": ("under", -9, 0, 0, "f0", 480), "HyperOver": ("over", 8, 0, 0, "f0", 480),
           "HyperLeft": ("lift", 9, 14, 432, 200, 36), "HyperRight": ("lift", 9, "r214", 432, 200, 36),
           "HyperLeftMore": ("lift_more", 10, 14, 432, 200, 36), "HyperRightMore": ("lift_more", 10, "r214", 432, 200, 36)}
@@ -70,10 +64,8 @@ LAYER = '''	%s
 		"scaleImage" "1"
 	}
 '''
-# Times this much; the material doubles by itself.
 LIFTS = {"lift": 1.0, "lift_more": 0.75}
 RAISE = '"Modulate"\n{\n\t"$basetexture" "vgui/hyperdm/%s"\n\t"$mod2x" "1"\n\t"$ignorez" "1"\n\t"$nofog" "1"\n}\n'
-# It starts below the win screen's title. The game centres it, so its frame is the whole height and clear, with a picture behind the list.
 BOARD = {"scores": {"ypos": 0, "wide": 476, "tall": 480}, "ServerName": {"visible": 0}, "PlayerList": {"xpos": 4, "ypos": 98, "wide": 468, "tall": 332, "linespacing": 11}}
 BACKDROP = ("board", -1, 0, 94, 476, 338)
 PLATES = ("hudhealth", "hudsuit", "hudammo", "hudammosecondary")
@@ -90,7 +82,6 @@ COLORS = {
     "SectionedListPanel.OutOfFocusSelectedBgColor": f"{BONE} 28", "SectionedListPanel.SelectedBgColor": f"{BONE} 28",
 }
 
-# Font: height on the 480 line grid, whether the game scales it to the screen by itself, and extra keys.
 FONTS = {
     "HudNumbers": (27, True, ""),
     "HudNumbersGlow": (27, True, '"blur" "3" "additive" "1"'),
@@ -101,34 +92,23 @@ FONTS = {
 }
 FACE = "Poppins"
 ICON_FACE = "HyperIcons"
-# Icon font key: the stock font whose size and glow it takes, and that font's face.
 ICON_FONTS = {"HyperIcons": ("WeaponIcons", "HalfLife2"), "HyperIconsSelected": ("WeaponIconsSelected", "HalfLife2"),
               "HyperIconsSmall": ("WeaponIconsSmall", "HalfLife2"), "HyperKills": ("HL2MPTypeDeath", "HL2MP")}
-# Character: its drawing, and the box it fills in the stock icon fonts' units, (largest width, bottom, top). A kill has the solid shape, facing the victim's name.
 ICONS = {"a": ("gun_tau", (1480, 160, 720)), "b": ("gun_gluon", (1480, 160, 720)), "c": ("gun_matter", (1480, 160, 720)), "d": ("gun_portal", (1480, 160, 720)), "e": ("gun_ak", (1480, 160, 720)),
          "C": ("gun_ak", (1480, 400, 980), True), "A": ("kill_tau", (1480, 400, 980)), "B": ("gun_gluon", (1480, 380, 990), True)}
-# The styles of a line drawing, turned into its silhouette with the lines cut out.
 SOLID = ".part { fill: #000; stroke-width: 6 } .line { stroke: #fff; stroke-width: 9 } .rod { stroke-width: 20 } .core { stroke: none }"
-# What the game calls the weapon behind a kill.
 KILLS = {"cubemap": "C"}
 
-# Where a hit came from: the arc drawn in art/hud/arcs.svg, and how to mirror it.
 ARCS = {"front": ("front", 1, 1), "frontright": ("frontright", 1, 1), "right": ("right", 1, 1), "backright": ("frontright", 1, -1), "back": ("front", 1, -1),
         "backleft": ("frontright", -1, -1), "left": ("right", -1, 1), "frontleft": ("frontright", -1, 1)}
-# How much larger than a mark the drawing and the screen are, across; down it is half as much. Only the part a mark fills is stored.
 MARKS = {"hit": (12, 22), "hit_head": (12, 22), "kill": (10, 18)}
 MARK_SIDE = 128
 SHEET = 512
 
-# Seconds a mark stays and then fades, once it has popped in.
 STAY = {"hit": (0.13, 0.1), "hit_head": (0.18, 0.12), "kill": (0.3, 0.18)}
-# A mark or arc comes in this much too large and settles, in this many seconds.
 POP, OVERSIZE = 0.12, 0.25
-# A picture out of sight for longer than this starts again. Marks take turns that fast; the title would never show on a slow computer.
 GONE, TITLE_GONE = 0.07, 1.5
 
-# Whole numbers would make integers of the variables, and of the time in them.
-# The clock starts whenever the material was out of sight, so showing it is all the server has to do. Time goes back at a new map, hence Abs.
 OVERLAY = '''"UnlitGeneric"
 {
 	"$basetexture" "%(folder)s/hud_%(base)s"
@@ -164,7 +144,6 @@ OVERLAY = '''"UnlitGeneric"
 %(lift)s%(lights)s	}
 }
 '''
-# Marks fade in as they settle. Arcs are at full strength at once, so that rapid fire does not make them flicker.
 LIFT = '\t\t"Multiply" { "srcVar1" "$light" "srcVar2" "$in" "resultVar" "$light" }\n'
 LIT = "".join(f'\t\t"Equals" {{ "srcVar1" "$light" "resultVar" "$color2[{i}]" }}\n' for i in range(3))
 DETAIL = '''	"$detail" "%s/hud_%s"
@@ -174,10 +153,8 @@ DETAIL = '''	"$detail" "%s/hud_%s"
 	"$detailtexturetransform" "center .5 .5 scale %s %s rotate 0 translate 0 0"
 '''
 DETAIL_LIT = '\t\t"Equals" { "srcVar1" "$light" "resultVar" "$detailblendfactor" }\n'
-# The winner's name: text, colour.
 TITLES = {"combine": ("COMBINE WINS", (89, 199, 255)), "resistance": ("RESISTANCE WINS", (255, 107, 36)), "draw": ("DRAW", (224, 214, 194))}
 TITLE_WIDE, TITLE_TALL = 1024, 128
-# Of the picture: where the middle of the title is, how tall its texture is drawn, and how bright it is.
 TITLE_AT, TITLE_SIZE, TITLE_LIGHT = 0.14, 0.1, 0.55
 PANEL_VMT = '''"UnlitGeneric"
 {
@@ -212,7 +189,6 @@ def motion(base, size, moved, stay, pop=POP, gone=GONE, big=OVERSIZE, detail="",
 
 
 def overlays(folder):
-    """One material for every mix of a mark and an arc, since a player sees one overlay at a time."""
     for mark, (drawn, _) in MARKS.items():
         root = art(f"mark_{mark}")
         side = 1024 / drawn
@@ -223,7 +199,6 @@ def overlays(folder):
         root = art("arcs", arc)
         root.set("preserveAspectRatio", "none")
         save(folder / f"hud_{arc}.vtf", logo.draw(root, SHEET, SHEET).convert("RGB"))
-    # Two of each: going from one to the other plays the animation again.
     for twin in "ab":
         for mark, (_, across) in MARKS.items():
             size = (across, across / 2)
@@ -242,7 +217,6 @@ def titles(folder):
     font = ImageFont.truetype(ROOT / f"client/resource/{FACE}-700.ttf", 92)
     down = 1 / TITLE_SIZE
     size = (1 / (TITLE_SIZE * TITLE_WIDE / TITLE_TALL * 9 / 16), down)
-    # The point that stays where it is when the picture shrinks to the title.
     middle = (TITLE_AT * down - 0.5) / (down - 1)
     for name, (text, color) in TITLES.items():
         image = Image.new("RGB", (TITLE_WIDE, TITLE_TALL))
@@ -252,7 +226,6 @@ def titles(folder):
 
 
 def plate(wide, icon):
-    """Only an icon at the left; the game colours it."""
     root = ET.fromstring(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide} 32" preserveAspectRatio="none"/>')
     shape = art(icon)
     shape.set("x", "9"), shape.set("y", "8.5"), shape.set("width", "16"), shape.set("height", "16")
@@ -291,7 +264,6 @@ def write(pack, name, text):
 
 
 def element(text, name, values):
-    """Sets values in every block called name; values it lacks are added."""
     def fill(match):
         body = match[2]
         for key, value in values.items():
@@ -344,7 +316,6 @@ def scheme(body):
     text, count = re.subn(r"(^[ \t]*Fonts[ \t]*\n[ \t]*{[^\n]*\n)", lambda m: m[1] + fonts, text, flags=re.M)
     assert count == 1
     text = text.replace('"GorDIN"', f'"{FACE}"')
-    # The kill feed keeps the game's font, as hyperdm_dials.nut puts faces beside its names.
     text, count = re.subn(rf'("?HudNumbersTimer"?\s*{{[^{{]*{{[^}}]*?)"{FACE}"', r'\1"GorDIN"', text)
     assert count == 1
     return register(logo.scheme(text))
@@ -359,7 +330,6 @@ def ink(name, solid):
 
 
 def glyph(name, box, solid=False):
-    """A drawing as a glyph, scaled to fit its box and centred between bottom and top."""
     wide, bottom, top = box
     shape = RecordingPen()
     for path in ink(name, solid):
@@ -382,13 +352,11 @@ def icon_font(path):
     build.setupCharacterMap({32: "space", **{ord(char): f"icon{ord(char)}" for char in ICONS}})
     build.setupGlyf({name: shape for name, (shape, _) in glyphs.items()})
     build.setupHorizontalMetrics({name: (wide, 40) for name, (_, wide) in glyphs.items()})
-    # The stock icon fonts' own, so that these sit on the same line.
     build.setupHorizontalHeader(ascent=985, descent=-226)
     build.setupNameTable({"familyName": ICON_FACE, "styleName": "Regular", "fullName": ICON_FACE, "psName": ICON_FACE})
     build.setupOS2(sTypoAscender=985, sTypoDescender=-226, usWinAscent=985, usWinDescent=144)
     build.setupPost()
     build.save(path)
-    # The game sizes a font by its box, so it takes the stock font's instead of what the drawings happen to fill.
     font = TTFont(path, recalcBBoxes=False)
     font["head"].yMin, font["head"].yMax = -144, 991
     font.save(path)
@@ -408,7 +376,6 @@ def animations(body):
         words = line.split()
         if words[:1] == ["Animate"] and len(words) > 3:
             target = words[1].lower()
-            # The game moves these around to make room; here everything keeps its place.
             if words[2].lower() in ("position", "size") and target in FIXED:
                 continue
             if target in PLATES and words[2].lower() == "blur":
@@ -418,7 +385,6 @@ def animations(body):
             if target in PLATES and re.fullmatch("(bg|fg|text)color", words[2], re.I) and words[3] != '"0':
                 ink = HURT if re.search('Damaged|"100 0 0', line) else FLASH if "BrightFg" in line else INK
                 line = re.sub(r'"[^"]*"', f'"{ink}"', line, count=1)
-            # The arcs show where a hit came from.
             if target == "huddamageindicator" and re.search(r"DmgColor|DmgHighColor", line):
                 line = re.sub(r'"[^"]*"', '"0 0 0 0"', line, count=1)
         lines.append(line)
@@ -455,7 +421,6 @@ def build(pack):
             write(pack, name, crosshair(plain(body)))
     [window] = [body for _, body in vpk.read(STOCK, lambda name: name == "resource/ui/textwindow.res")]
     write(pack, "resource/ui/textwindow.res", logo.window(plain(window), shape))
-    # The game puts its own logo in that window from code.
     write(pack, "materials/vgui/gfx/vgui/hl2mp_logo.vmt", '"UnlitGeneric"\n{\n\t"$basetexture" "vgui/gfx/vgui/hl2mp_logo"\n\t"$translucent" "1"\n\t"$alpha" "0"\n}\n')
     (pack / "materials" / SCREEN).mkdir(parents=True, exist_ok=True)
     overlays(pack / "materials" / SCREEN)

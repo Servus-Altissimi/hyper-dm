@@ -1,4 +1,3 @@
-"""Presses in the test client what portal_check.nut asks for: python3 tests/game/portal_keys.py <server log> <client folder> [display]"""
 import os
 import subprocess
 import sys

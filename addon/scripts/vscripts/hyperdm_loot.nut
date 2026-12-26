@@ -4,16 +4,13 @@ const NEVER = 1000000.0;
 ::HyperLoot <- {
 	Id = "loot",
 	Kit = { weapon_stunstick = 1, weapon_crowbar = 1, weapon_physcannon = 1, weapon_frag = 2 },
-	// Everyone always has these, so they are not worth dropping.
 	Tools = [ "weapon_stunstick", "weapon_crowbar", "weapon_physcannon" ],
-	// Every life starts with these, so dropped ones go away after a while; all others stay for the match.
 	Starters = [ "weapon_pistol", "weapon_smg1", "weapon_frag" ],
 	StarterLife = 30.0,
 	DropSpeed = 140.0,
 
 	SettleEvery = 5.0,
 
-	// Seconds between refills, and the ammo that comes with each.
 	Refills = {
 		weapon_pistol = { every = 10.0, item = "item_ammo_pistol" },
 		weapon_smg1 = { every = 15.0, item = "item_ammo_smg1" },
@@ -27,7 +24,6 @@ const NEVER = 1000000.0;
 	},
 	RefillLinger = 0.3,
 
-	// Things that fall this far below the lowest spawn point have left the map, and go back to where they last lay.
 	Below = 2000.0,
 	RescueEvery = 1.0,
 	Loose = [ "weapon_*", "item_*", "prop_physics*" ],
@@ -75,7 +71,6 @@ function HyperLoot::Once(ent) {
 	NetProps.SetPropInt(ent, "m_spawnflags", NetProps.GetPropInt(ent, "m_spawnflags") | NO_RESPAWN);
 }
 
-// What the map holds is all there is: nothing on it comes back once it is taken or broken.
 function HyperLoot::Settle() {
 	foreach (cls in [ "weapon_*", "item_*" ]) {
 		local ent = null;
@@ -115,7 +110,6 @@ function HyperLoot::Rescue() {
 				if (!(ent in Spots))
 					continue;
 				at = Spots[ent];
-				// SetAbsOrigin leaves the physics behind, and those would pull it straight back.
 				ent.Teleport(true, at + Vector(0, 0, 16), false, QAngle(), true, Vector(0, 0, 0));
 			}
 			else if (ent in Spots && ent.GetPhysVelocity().Length() > Still)
@@ -130,7 +124,6 @@ function HyperLoot::Drop(cls, spot, velocity) {
 	local gun = SpawnEntityFromTable(cls, { origin = spot, angles = QAngle(0, RandomInt(0, 359), 0), spawnflags = NO_RESPAWN });
 	gun.SetPhysVelocity(velocity + Vector(RandomFloat(-1, 1), RandomFloat(-1, 1), 1) * DropSpeed);
 	Spots[gun] <- spot;
-	// Within this very frame someone beside it could use it up.
 	::HyperAk.Spare();
 	if (Starters.find(cls) != null)
 		EntFireByHandle(gun, "Kill", "", StarterLife, null, null);
@@ -165,7 +158,6 @@ function HyperLoot::Shed(p, hand) {
 		delete Due[p.entindex()];
 }
 
-// The game drops the gun in hand by itself and takes it away half a minute later, so it is swapped for one that stays.
 function HyperLoot::Swap(now) {
 	for (local i = Falling.len() - 1; i >= 0; i--) {
 		local f = Falling[i];
@@ -190,7 +182,6 @@ function HyperLoot::OnGameEvent_player_spawn(params) {
 		Arm(p);
 }
 
-// A script cannot write reserve ammo, so an unseen pack at the player's feet does it.
 function HyperLoot::Refill(p, now) {
 	local id = p.entindex();
 	if (!(id in Due))

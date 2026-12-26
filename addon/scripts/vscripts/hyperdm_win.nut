@@ -1,15 +1,11 @@
 const WIN_FOG = "hyperdm_win";
 const FROZEN = 64;
 
-// The end of a match: the winner's name over a view from above and outside of the whole map with its dead, then the game's own scoreboard.
 ::HyperWin <- {
 	Id = "win",
-	// The match ends this many seconds before mp_timelimit, which leaves room for the view.
 	Spare = 60,
-	// Points that win at once.
 	Goal = 100,
 	CheckEvery = 0.25,
-	// The most bodies compared for the worst spot.
 	Sample = 40,
 	Lasts = 8.0,
 	Music = { combine = "#music/hl2_song20_submix0.mp3", resistance = "#music/hl2_song23_suitsong3.mp3", draw = "#music/hl2_song23_suitsong3.mp3" },
@@ -19,18 +15,14 @@ const FROZEN = 64;
 
 	Pitch = 38.0,
 	Fov = 30,
-	// Half the picture's height over half its width.
 	Shape = 0.5625,
 	Margin = 1.12,
 	Turns = [ 45.0, 135.0, 225.0, 315.0 ],
-	// The camera swings this far while the view lasts.
 	Swing = 14.0,
-	// It first shows the worst spot this many units wide, then pulls back to the whole map.
 	Close = 800.0,
 	Reach = 400.0,
 	Stay = 2.6,
 	Pull = 2.2,
-	// The title takes the top of the picture.
 	Lower = 0.08,
 	Eyes = 24,
 
@@ -49,7 +41,6 @@ function HyperWin::Precache() {
 		PrecacheSound(song);
 }
 
-// To this player alone, equally loud wherever the camera is.
 function HyperWin::Play(p, sound, channel, volume) {
 	EmitSoundEx({ sound_name = sound, entity = p, channel = channel, volume = volume, sound_level = 0, filter_type = 4 });
 }
@@ -89,18 +80,15 @@ function HyperWin::Spawns() {
 	return list;
 }
 
-// The spots that nothing hides from a camera on that side.
 function HyperWin::Open(spots, turn) {
 	local back = QAngle(Pitch, turn, 0).Forward() * -4000.0;
 	return spots.filter(function(i, spot) {
 		local t = { start = spot + Vector(0, 0, 24), end = spot + back, mask = HyperMask.BRUSH };
 		TraceLineEx(t);
-		// Sky, 4, hides nothing.
 		return !t.hit || (("surface_flags" in t) && (t.surface_flags & 4));
 	});
 }
 
-// The body with the most others around it.
 function HyperWin::Worst(dead) {
 	local worst = null, most = 0;
 	local step = dead.len() / Sample + 1;
@@ -118,7 +106,6 @@ function HyperWin::Worst(dead) {
 	return worst;
 }
 
-// The centre of all spots as seen from that side, and the distance that gets them all in.
 function HyperWin::Frame(spots, turn) {
 	local angles = QAngle(Pitch, turn, 0);
 	local axes = [ angles.Forward(), angles.Left(), angles.Up() ];
@@ -134,7 +121,6 @@ function HyperWin::Frame(spots, turn) {
 	local mid = Vector(0, 0, 0);
 	foreach (i, axis in axes)
 		mid += axis * ((low[i] + high[i]) * 0.5);
-	// The game widens a field of view given for a 4 by 3 screen.
 	local wide = tan(Fov * 0.00872665) * 0.75 / Shape;
 	local across = (high[1] - low[1]) * 0.5 / wide, down = (high[2] - low[2]) * 0.5 / (wide * Shape * (1.0 - Lower));
 	return { mid = mid, away = ((across > down ? across : down) + (high[0] - low[0]) * 0.5) * Margin };
@@ -143,7 +129,6 @@ function HyperWin::Frame(spots, turn) {
 function HyperWin::Pulled(now) {
 	local share = View.worst == null ? 1.0 : (now - Began - Stay) / Pull;
 	share = share < 0.0 ? 0.0 : (share > 1.0 ? 1.0 : share);
-	// The curve the game widens a view with.
 	return share * share * (3.0 - 2.0 * share);
 }
 
@@ -166,7 +151,6 @@ function HyperWin::Place(now) {
 	return { angles = angles, eye = eye };
 }
 
-// Players only hear of things near their eyes, so the map gets eyes all over.
 function HyperWin::Watch(spots) {
 	local step = spots.len() / Eyes + 1;
 	local anchor = SpawnEntityFromTable("info_target", { targetname = "hyperdm_win_anchor", origin = View.seat });

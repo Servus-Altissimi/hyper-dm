@@ -3,21 +3,17 @@ import numpy as np
 from tools import vtf
 from tools.model import Box, Mesh, write
 
-# These match Thick, Width, Step and Looks in hyperdm_matter.nut.
 RADIUS = 10.0
 WIDTH = 112.0
 STEP = 32.0
 LOOKS = 4
 OVERLAP = 6.0
-# How far a slab's ends tuck into its neighbours.
 REACH = 9.0
 SPLINTERS = 3
 BURST = 5
-# No pattern anywhere: the texture is a row of plain shades, and every facet takes one by the way it faces.
 SIDE = 16
 SHADES = np.linspace(0.3, 1.0, SIDE)
 LIGHT = np.array([0.72, 0.45, 0.53])
-# Alpha is how much of it glows by itself, so it reads in the dark.
 COLORS = {"combine": (120, 178, 200), "rebels": (206, 138, 96)}
 GLOW = 40
 
@@ -43,7 +39,6 @@ SPENT = '''"VertexLitGeneric"
 	"$surfaceprop" "glass"
 }
 '''
-# The order of the skins; Look in hyperdm_matter.nut picks by it.
 STAGES = {"live": LIVE, "hot": HOT, "spent": SPENT}
 
 
@@ -61,9 +56,6 @@ def textures(folder):
 
 
 class Facets:
-    """Triangles with corners of their own, so the light breaks on every edge."""
-
-    # Facets of a slab lean only a little, so the lean counts more than it is.
     def __init__(self, lean=(1, 3, 3)):
         self.lean = lean
         self.spots, self.normals, self.marks = [], [], []
@@ -74,7 +66,6 @@ class Facets:
         if np.linalg.norm(normal) < 1e-6:
             return
         normal /= np.linalg.norm(normal)
-        # Source draws the clockwise side.
         if normal @ ((a + b + c) / 3 - middle) > 0:
             corners = (a, c, b)
         else:
@@ -92,10 +83,6 @@ class Facets:
 
 
 def slab(look):
-    """x is the thickness, with the side people walk on up, y the width, z the way the ribbon goes.
-
-    Only the middle of the faces is rough; both ends are the same on every look, so slabs join without a seam.
-    """
     rng = np.random.default_rng(100 + look)
     facets = Facets()
     half = WIDTH / 2
@@ -125,7 +112,6 @@ def slab(look):
 
 
 def shard(look):
-    """A flat broken corner of a slab."""
     rng = np.random.default_rng(50 + look)
     size = 6 + 2.5 * look
     corners = [np.array([0, np.cos(a) * size, np.sin(a) * size]) * rng.uniform(0.7, 1.1) for a in np.linspace(0, 2 * np.pi, 5)[:4]]

@@ -1,4 +1,3 @@
-"""Gives an existing model other meshes and keeps its bones, animations and checksum."""
 import struct
 from dataclasses import dataclass
 
@@ -8,18 +7,14 @@ from tools import thin
 from tools.model import Mesh
 from tools.outline import BODY_PART, MESH, MODEL, TANGENT, TEXTURE, VERTEX, VTX_GROUP, VTX_LOD, VTX_MESH, VTX_STRIP
 
-# The graphics card holds this many bones at once.
 PALETTE = 53
-# A bone that any level of detail draws with.
 DRAWN_FAR = 0x3FC00
 BONE = 216
-# Header fields: faces it can pull, rules for them, mouths, their sliders, and a second copy of the bones.
 FACES = (260, 268, 276, 292, 384, 408 + 16)
 
 
 @dataclass
 class Shape:
-    """A mesh in several levels of detail. Its corners are ordered so that each level uses the first ones only."""
     mesh: Mesh
     levels: list
     counts: list
@@ -37,7 +32,6 @@ def join(meshes, material=""):
 
 
 def thinned(mesh, triangles, worth):
-    """A shape with these numbers of triangles. worth says how much each corner matters."""
     levels = thin.levels(mesh.spots, mesh.normals, mesh.marks, mesh.faces, worth, triangles)
     order, counts, seen = [], [], set()
     for faces in reversed(levels):
@@ -57,7 +51,6 @@ def totals(shapes):
 
 
 def vertices(shapes, checksum):
-    # Without a table that says otherwise, each level has to start at the first corner.
     assert len(shapes) == 1 or all(len(shape.levels) == 1 for shape in shapes)
     counts = totals(shapes)
     out = bytearray(struct.pack("<4s3i8i4i", b"IDSV", 4, checksum, len(shapes[0].levels), *counts, 0, 64, 64, 64 + counts[0] * VERTEX))
@@ -70,7 +63,6 @@ def vertices(shapes, checksum):
 
 
 def batches(faces, bones):
-    """Triangles in groups that need no more bones than the graphics card holds. Returns [(faces, bones)]."""
     needs = [frozenset().union(*(bones[v] for v in face)) for face in faces]
     left = sorted(range(len(faces)), key=lambda f: sorted(needs[f]))
     out = []
@@ -89,7 +81,6 @@ def batches(faces, bones):
 
 
 def strips(shapes, starts, checksum):
-    """The triangles. starts is the engine's measure of distance at which each level takes over."""
     out = bytearray(struct.pack("<2i2H6i", 7, 24, PALETTE, 9, 3, checksum, len(starts), 36, 1, 36 + 8 * len(starts)) + bytes(8 * len(starts)))
 
     def add(data):
@@ -130,8 +121,6 @@ def write_group(add, out, faces, weights):
 
 
 class Header:
-    """A copy of a model file that can grow."""
-
     def __init__(self, source, name):
         self.source, self.data = source, bytearray(source)
         struct.pack_into("<i", self.data, 4, 48)
@@ -146,15 +135,12 @@ class Header:
         struct.pack_into(f"<{form}", self.data, at, *values)
 
     def add(self, body):
-        """Puts bytes at the end, or a string with its closing zero. Returns their place."""
         body = body.encode() + b"\0" if isinstance(body, str) else body
         self.data.extend(b"\0" * (-len(self.data) % 4))
         self.data.extend(body)
         return len(self.data) - len(body)
 
     def blank(self):
-        """Wipes the old meshes and the faces it could pull; blank bytes pack to nothing."""
-        # First come the parts and the names of the faces, then the limbs and the knobs, then all that the parts are made of.
         knobs, knob_at = self.get("2i", 300)
         for start, end in ((self.get("i", 236)[0], self.get("i", 288)[0]), (knob_at + knobs * 20, self.get("i", 208)[0])):
             assert start < end
@@ -163,7 +149,6 @@ class Header:
             self.set("i", at, 0)
 
     def body(self, shapes, folders):
-        """One body of these shapes, whose materials lie in folders."""
         part = self.add(bytes(BODY_PART + MODEL + MESH * len(shapes)))
         model = part + BODY_PART
         counts = totals(shapes)

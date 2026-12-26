@@ -1,4 +1,3 @@
-// A chat command for every great gun and the rifle: a game without the pack shows them under another gun's name.
 ::HyperDraw <- {
 	Id = "draw",
 	Guns = [ "tau", "gluon", "matter", "portal", "ak" ],
@@ -13,7 +12,6 @@ function HyperDraw::Find(p, great) {
 	return null;
 }
 
-// Only a new gun is drawn at once, so the old one goes. A great gun comes back by itself; the rifle waits for the next tick.
 function HyperDraw::Ask(p, name) {
 	local gun = name == "ak" || name == ::HyperPrize.Kind ? Find(p, name != "ak") : null;
 	if (gun == null) {

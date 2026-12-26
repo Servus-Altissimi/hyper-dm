@@ -19,7 +19,6 @@ def grade(rgb, contrast=0.0, saturation=1.0, lift=0.0, gain=1.0, shadows=(0, 0, 
 
 
 def finish(rgb):
-    """Lighter dark corners, softer highlights, more colour where there is little, warm lights and cool shadows, and a contrast curve."""
     weights = np.array([0.299, 0.587, 0.114])
     grey = (rgb @ weights)[..., None]
     out = rgb * (1 + 0.5 * np.clip(1 - grey * 2.2, 0, 1) ** 2)
@@ -34,7 +33,6 @@ def finish(rgb):
 
 
 GRADES = {
-    # The maps have their own light, so this only ties it together.
     "lume": dict(contrast=0.12, saturation=1.04, lift=0.006, shadows=(-0.01, 0.008, 0.02), highlights=(0.02, 0.01, -0.012)),
 }
 
@@ -50,7 +48,6 @@ def lut(name, settings, out_dir):
 
 
 def vignette(out_dir):
-    """The plain picture for players without the pack: only darker edges, from a shader the game has itself."""
     side = np.linspace(-0.5, 0.5, 256)
     light = 1 - 0.14 * 2 * (side[:, None] ** 2 + side[None, :] ** 2)
     noise = np.random.default_rng(1).random((256, 256)) - 0.5
@@ -87,6 +84,5 @@ def downloads():
 
 
 def res(files):
-    """A map's list of what its players download besides the map."""
     body = "".join(f'\t"{f}"\t"file"\n' for f in files)
     return '"resources"\n{\n' + body + "}\n"

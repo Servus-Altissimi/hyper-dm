@@ -120,7 +120,6 @@ function Carry(p, kind) {
 	return gun;
 }
 
-// A shot along the x axis ends at a wall at 400, one down the y axis at a player.
 function Beyond(who) {
 	::T.trace <- function(t) {
 		local way = t.end - t.start;
@@ -138,7 +137,6 @@ function Beyond(who) {
 	};
 }
 
-// Taps the given keys one after another, each let go again.
 function Tap(p, keys, gap = 0.1) {
 	foreach (key in keys) {
 		p.props.m_nButtons = key;
@@ -148,7 +146,6 @@ function Tap(p, keys, gap = 0.1) {
 	}
 }
 
-// A flat wall across the x axis.
 function Wall(x) {
 	::T.trace <- function(t) {
 		local way = t.end.x - t.start.x;
@@ -775,7 +772,6 @@ Run({
 		local O = ::HyperPortal;
 		Wall(400.0);
 		local wall = ::T.trace;
-		// The wall ends 40 to one side.
 		::T.trace <- function(t) {
 			if (t.start.y <= 40.0)
 				wall(t);

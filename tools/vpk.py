@@ -2,7 +2,6 @@ import struct
 
 
 def read(directory, wanted):
-    """Yields (path, bytes) for every file in a VPK that wanted(path) accepts."""
     data = directory.read_bytes()
     _, version, tree = struct.unpack_from("<III", data)
     start = 12 if version == 1 else 28

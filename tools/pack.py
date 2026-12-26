@@ -16,7 +16,6 @@ FOLIAGE = ROOT / "run/workshop/extracted/3833100610/files"
 PACK = ROOT / "run/pack"
 BUDGET = 90_000_000
 GUN_LIGHT = 2.2
-# Units from the viewer at which the glowing eyes start to show.
 EYE_NEAR = 60
 GIBS = ("brain", "heart")
 HL1 = Path.home() / "projects/games/stigma3d/assets/hlds/valve"
@@ -25,11 +24,9 @@ SPLATS = range(1, 9)
 SPLAT_SIZES = {"s": 0.12, "m": 0.24, "l": 0.42}
 SMALL = re.compile(r"waterspike|watersplash|burning_character|energy_|bloodburst|stockrpg|randomsparks|glass")
 
-# Player models carry HL2DM's own animations, so MMod's soldiers stay out.
 SKIP = re.compile(r"models/(combine_|hunter)|materials/(logo|shadereditor|texture_samples|vgui)|effects/shaders|combineeyes|_mod2x|_subrect|v_(gauss|ar3|hand)/|/[vw]_(gauss|egon|ar3)\.|oicw|bugbait|superphys|v_stun|/[^/]*(gauss|egon|airboat)[^/]*$|\.(dx80|sw|xbox)\.vtx$")
 
 EFFECT = "DmeParticleSystemDefinition"
-# Files of effects that nothing here starts. They would only take the place of the game's own.
 IDLE = [f"particles/hl2mmod_{name}.pcf" for name in ("breakables", "burning_fx", "envfire", "explosion_barrel", "explosion_remix", "impacts", "misc", "tracers", "water_effects")]
 
 ALIASES = {
@@ -50,9 +47,7 @@ MUZZLES = {
     "v_smg1": ("smg1",),
     "v_rpg": ("rpg",),
 }
-# Units back and degrees up for the AK's fire animations, which are too small to see from behind the gun.
 KICKS = {"fire1": (0, 0), "fire2": (0.5, 1), "fire3": (2, 3.5), "fire4": (2.5, 4.5)}
-# Animations that the scripts start themselves, and that can follow themselves.
 AGAIN = {"v_ak": [f"fire{i}" for i in range(1, 5)], "v_portal": ["fire"], "v_tau2": ["fire", "fire2"]}
 FIRE = {"ACT_VM_PRIMARYATTACK", "ACT_VM_RECOIL1", "ACT_VM_RECOIL2", "ACT_VM_RECOIL3", "ACT_VM_SECONDARYATTACK"}
 ALPHA = re.compile(r"translucent|alphatest|basealpha|basemapalpha|selfillum|decal|additive|spritecard|unlit", re.I)
@@ -67,7 +62,6 @@ def text(data, at):
 
 
 def add_events(path, wanted):
-    """Gives the sequences of each wanted activity our particle events, in place of the stock muzzle flash."""
     data = bytearray(path.read_bytes())
     count, start = struct.unpack_from("<ii", data, 188)
     done = 0
@@ -105,7 +99,6 @@ def add_events(path, wanted):
 
 
 def fix_shells(path):
-    """MMod ejects a fourth kind of shell; stock reads past its list of three and throws a muzzle flash sprite."""
     data = bytearray(path.read_bytes())
     count, start = struct.unpack_from("<ii", data, 188)
     for seq in range(start, start + count * SEQUENCE, SEQUENCE):
@@ -148,7 +141,6 @@ def systems():
 
 
 def rename_effects():
-    """Names of our own for effects that share one with the game's. A game keeps the last it read until it closes, on any server."""
     def names(path):
         return {e["name"].lower() for e in dmx.parse(path) if e["type"] == EFFECT}
 
@@ -169,7 +161,6 @@ def manifest(own=()):
 
 
 def refs(vmt):
-    """Texture files a material in the pack points at."""
     out = set()
     for ref in re.findall(r'^\s*"?\$\w+"?\s+"?([^"\r\n]*[/\\][^"\r\n]*?)"?\s*$', vmt.read_text(errors="replace"), re.M):
         path = "materials/" + ref.strip().replace("\\", "/").lower().removeprefix("materials/").removesuffix(".vtf") + ".vtf"
@@ -179,7 +170,6 @@ def refs(vmt):
 
 
 def wears():
-    """Material names the pack's models draw with."""
     out = set()
     for model in PACK.rglob("*.mdl"):
         data = model.read_bytes()
@@ -191,7 +181,6 @@ def wears():
 
 
 def prune():
-    """Drops materials no particle or model uses, then textures no material uses."""
     worn = wears()
     for vmt in list((PACK / "materials/models/weapons").rglob("*.vmt")):
         if "/v_" in vmt.as_posix() and vmt.stem not in worn:
@@ -204,13 +193,11 @@ def prune():
     used = {f for vmt in PACK.rglob("*.vmt") for f in refs(vmt)}
     for texture in list((PACK / "materials").rglob("*.vtf")):
         rel = texture.relative_to(PACK).as_posix()
-        # MMod ships these two bare: the stock tracer materials point at them.
         if rel not in used and "tracer_middle" not in rel:
             texture.unlink()
 
 
 def chambers():
-    """MMod lines the revolver's chambers with a bright patch of its AK47, made for its own shaders."""
     path = PACK / "materials/models/weapons/v_ar1/ak47.vmt"
     path.write_text('''"VertexLitGeneric"
 {
@@ -227,7 +214,6 @@ def chambers():
 
 
 def lift():
-    """MMod lights its guns through its own shaders; without them they come out nearly black."""
     for vmt in (PACK / "materials/models/weapons").glob("v_*/*.vmt"):
         body = vmt.read_text(errors="replace")
         at = body.find("{")
@@ -236,7 +222,6 @@ def lift():
 
 
 def cap(rel):
-    """Largest side a texture keeps, by how closely players see it."""
     if "models/hyperdm/" in rel:
         return skins.SIDE
     if re.search(r"(phong|exp|mask|_s|_height|glow|gibs/\w+_(bump|normal))\.vtf$|hyperdm/pool", rel):
@@ -249,7 +234,6 @@ def cap(rel):
         return 256
     if re.search(r"portal_\w+_shut\.vtf$", rel):
         return 128
-    # One flat colour.
     if "portalgun_glass" in rel:
         return 16
     if re.search(r"bloodburst_0[34]\.vtf$", rel):
@@ -264,7 +248,6 @@ def cap(rel):
 
 
 def opaque():
-    """Gun textures whose alpha no material reads."""
     plain, read = set(), set()
     for vmt in (PACK / "materials/models/weapons").rglob("*.vmt"):
         body = vmt.read_text(errors="replace")
@@ -320,7 +303,6 @@ def hums():
 
 
 def eyes():
-    """A glow in two frames, black then lit, so that the wearer sees none of it from inside their own head."""
     side = 32
     across = np.linspace(-1, 1, side)
     glow = np.clip(1 - np.hypot(*np.meshgrid(across, across)), 0, 1) ** 2 * 255
@@ -336,7 +318,6 @@ def eyes():
 
 
 def quiet():
-    # The walk key is the engine's sprint key, which beeps.
     path = PACK / "sound/player/suit_sprint.wav"
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as out:
@@ -353,7 +334,6 @@ def foliage():
 
 
 def needs():
-    """Files a client without the pack must download to see the server's particles."""
     found = set(systems())
     for pcf in systems():
         for material in dmx.materials(PACK / pcf):
@@ -372,7 +352,6 @@ def needs():
 
 
 def relief():
-    """The relief of walls and floors that tools.light made, which the maps share."""
     shutil.copytree(ROOT / "run/relief", PACK, dirs_exist_ok=True)
 
 
@@ -412,7 +391,6 @@ def build():
     print(f"carved {len(statue.build(PACK))} statues", flush=True)
     print(f"sharpened {world.build(PACK)} world materials", flush=True)
     shrink()
-    # Published uncompressed, so it comes after the shrinking.
     footprint.build(PACK)
     rays.build(PACK)
     dials.build(PACK)

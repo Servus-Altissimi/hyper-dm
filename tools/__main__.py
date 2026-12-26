@@ -26,17 +26,13 @@ FX = GAME / "hl2mp/custom/hyperdm_fx"
 CLIENT = Path(os.environ.get("HL2DM_CLIENT", Path.home() / ".steam/steam/steamapps/common/Half-Life 2 Deathmatch"))
 PUBLISHED = ROOT / "host/published.txt"
 DOWNLOADS = "http://hyperlyfe.hs.vc/dl"
-# 12 against 12; the bot manager always keeps one slot free for a human.
 SLOTS = 25
 SQ = os.environ.get("SQ", "sq")
-# hyper_<name of the stock map><version>
 MAPS = (ADDON / "cfg/hyperdm_mapcycle.txt").read_text().split()
-# Hundreds of small files download slowly one by one, so they go inside the maps. Anything larger downloads once for all maps.
 LOOSE = 100_000
 
 
 def needed(custom):
-    """What a player without the pack lacks, by its path in the game."""
     files = {name: custom / "hyperdm" / name for name in asset_files.downloads()}
     if pack.PACK.exists():
         files = {name: custom / "hyperdm_fx" / name for name in pack.needs()} | files
@@ -44,7 +40,6 @@ def needed(custom):
 
 
 def place(custom):
-    """Puts the mod, the pack and the maps in a custom folder. Returns what a player without the pack downloads, by its path in the game."""
     mod, fx = custom / "hyperdm", custom / "hyperdm_fx"
     for folder in (mod, fx):
         if folder.exists():
@@ -53,11 +48,9 @@ def place(custom):
     (mod / "maps").mkdir(exist_ok=True)
     if pack.PACK.exists():
         shutil.copytree(pack.PACK, fx)
-        # The server times and numbers animations, so it goes by the guns every player has.
         for name in order.stock():
             (fx / name).unlink(missing_ok=True)
     files = needed(custom)
-    # The relief of walls is shared by the maps, so it stays outside them whatever its size. The footprint, the beams, the dials and the sign came after the maps were out.
     loose = {name: path for name, path in files.items() if path.stat().st_size >= LOOSE or name.endswith("_n.vtf") or name.startswith((footprint.NAME, rays.NAME, dials.NAME, dials.HOME, sign.NAME, sign.HOME))}
     inside = {name: path.read_bytes() for name, path in files.items() if name not in loose}
     inside |= slot.files()
@@ -72,7 +65,6 @@ def place(custom):
         body = bundle(source.read_bytes(), name, inside | wet | {f"maps/{name}_particles.txt": pack.manifest(p for p in wet if p.endswith(".pcf")).encode()})
         out.write_bytes(body)
         shutil.copyfile(ADDON / f"maps/{stock}.nav", out.with_suffix(".nav"))
-        # Files download one by one, so a map asks only for the walls it has.
         walls = pictures(body, relief.BUMPS)
         out.with_suffix(".res").write_text(asset_files.res(path for path in loose if path in walls or not path.startswith(f"materials/{relief.BUMPS}/")))
         maps[f"maps/{name}.bsp"] = out
@@ -95,13 +87,11 @@ def print_of(path):
 
 
 def stale(files):
-    """Downloads that changed since they were published under the same name. Players keep the first one they got."""
     then = dict(reversed(line.split(" ", 1)) for line in PUBLISHED.read_text().splitlines())
     return [name for name, path in files.items() if then.get(name, print_of(path)) != print_of(path)]
 
 
 def public(_args):
-    """Builds the public server's mod in run/public, and in run/public/dl the files its players download."""
     if unknown := [name for name in MAPS if name not in (ADDON / "scripts/vscripts/hyperdm_chat.nut").read_text()]:
         sys.exit("the votes in hyperdm_chat.nut miss " + ", ".join(unknown))
     out = RUN / "public"
@@ -157,7 +147,6 @@ def command(ip, port, players, game_map, dev, extra=(), insecure=False):
     cmd = [str(GAME / "srcds_linux64"), "-game", "hl2mp", "-console", "-norestart", "-condebug",
            "+ip", ip, "-port", str(port), "+maxplayers", str(players),
            "+exec", "hyperdm_server", *extra,
-           # The engine resets some settings after +exec; this one runs at every map start.
            "+servercfgfile", "hyperdm_match.cfg",
            "+rcon_password", password(), "+map", game_map]
     if dev:

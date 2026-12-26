@@ -1,8 +1,6 @@
 ::HyperSpawn <- {
 	Id = "spawn",
-	// Seconds from death to the next life.
 	Wait = 7.0,
-	// So long after a death the game no longer waits for a button.
 	Overdue = 10.0,
 	Guard = 2.0,
 	GuardAlpha = 120,
@@ -109,8 +107,6 @@ function HyperSpawn::Ready(p, now) {
 	return p.entindex() in Died ? !Waits(p, now) : NetProps.GetPropInt(p, "m_lifeState") >= 2;
 }
 
-// A dead player goes from dying, 1, to dead, 2, to respawnable, 3, and then comes back on the next button, or by itself some seconds after its death time.
-// A bot's own AI brings it back from 2, which can crash the server.
 function HyperSpawn::Hold(now) {
 	foreach (id, _ in clone Died) {
 		local p = EntIndexToHScript(id);

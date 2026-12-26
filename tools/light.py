@@ -1,8 +1,3 @@
-"""Relights the stock maps: python3 -m tools.light [map ...] [--fast]
-
-Each map gets the lights of its row in LOOKS, a painted sky, and light baked by tools/vrad. The result is run/maps/dm_<name>.bsp,
-which the build takes in place of the stock map and gives its own name.
-Needs g++ and embree 4. One bake takes well under a gigabyte."""
 import argparse
 import bz2
 import os
@@ -33,10 +28,8 @@ TEAL, ICE, MINT, SODIUM, AMBER, EMBER, RED = (105, 205, 230), (150, 215, 255), (
 
 @dataclass
 class Lamp:
-    """Light for fixtures the map left dark. every picks one in so many; skin is the model's lit one."""
     color: tuple
     bright: float
-    # From the middle of the fixture: straight down, and along its own axes.
     down: float = 14
     arm: tuple = (0, 0, 0)
     skin: int | None = None
@@ -47,26 +40,21 @@ class Lamp:
 
 @dataclass
 class Look:
-    # Where the light of the sun or moon goes, and its colour and strength.
     aim: tuple
     sun: tuple
     level: float
-    # Colours of the sky overhead and at the horizon, and how strongly it lights the map.
     top: tuple
     low: tuple
     air: float
     fog: tuple
     haze: tuple
-    # What becomes of the map's own lamps, by the kind of colour they had: new colour and gain.
     warm: tuple = (SODIUM, 1.0)
     cool: tuple = (TEAL, 1.0)
     mint: tuple = (MINT, 1.0)
     white: tuple = (ICE, 1.0)
     red: tuple = (RED, 1.0)
     lamps: dict = field(default_factory=dict)
-    # Extra lights: place, colour, strength, and any key of a light entity.
     add: tuple = ()
-    # Lowest light anywhere, so that a dark corner still shows a player.
     floor: tuple = (0.007, 0.012, 0.015)
     spread: float = 0.012
     stars: float = 0.0
@@ -79,7 +67,6 @@ class Look:
 
 
 NIGHT = dict(top=(0.004, 0.018, 0.035), low=(0.03, 0.12, 0.15), stars=0.9, clouds=(0.012, 0.035, 0.045))
-# Clouds with gaps, for a map where it rains.
 RAIN = dict(stars=0.0, cover=0.8, clouds=(0.03, 0.06, 0.07))
 
 LOOKS = {
@@ -126,7 +113,6 @@ def text(values):
 
 
 def retint(old, look):
-    """A light in its new colour, as bright to the eye as before, times the gain."""
     values = [float(v) for v in old.split()]
     color, gain = getattr(look, kind(values[:3]))
     weigh = np.array([0.2126, 0.7152, 0.0722])
@@ -135,7 +121,6 @@ def retint(old, look):
 
 
 def pooled(e, bright, near=170):
-    """Light that hardly fades with distance fills a room evenly. This makes it fade, and leaves it as bright at near units."""
     c, l, q = (float(e.get(f"_{k}_attn") or 0) for k in ("constant", "linear", "quadratic"))
     if c < 1000 or not q:
         return bright
@@ -144,13 +129,11 @@ def pooled(e, bright, near=170):
 
 
 def soften(e, core=32):
-    """Without a core a wall next to a lamp burns out white. The light 100 units away stays the same."""
     if float(e.get("_quadratic_attn") or 0) and float(e.get("_constant_attn") or 0) < core * core:
         e["_constant_attn"] = str(int(core * core * float(e["_quadratic_attn"])))
 
 
 def calm(entities, gain=0.75):
-    """Orange burns out to yellow sooner than the other colours, so its lamps are dimmer and have a wider core."""
     for e in entities:
         if e["classname"] not in ("light", "light_spot"):
             continue
@@ -161,7 +144,6 @@ def calm(entities, gain=0.75):
 
 
 def deepen(files, names):
-    """Water that only had a faint cubemap mirrors what is around it instead."""
     out = {}
     for name in names:
         path = f"materials/{name.lower()}.vmt"
@@ -195,7 +177,6 @@ def relight(entities, look):
         elif name == "shadow_control":
             e |= {"color": "20 30 36", "angles": f"{max(45, -look.aim[0])} {look.aim[1]} 0"}
     for e in entities:
-        # Glows and beams take the colour of the lamp they belong to.
         if e["classname"] in ("env_sprite", "point_spotlight", "env_lightglow") and lamps and "origin" in e:
             far, color = min(((np.linalg.norm(at - scene.vector(e["origin"])), c) for at, c in lamps), key=lambda x: x[0])
             if far < 160:
@@ -204,7 +185,6 @@ def relight(entities, look):
 
 
 def wake(where, static, look):
-    """Lights the dark fixtures the table names. Returns the new entities and the props with their lit skins."""
     static, made = static.copy(), []
     paths, taken = where
     for pattern, lamp in look.lamps.items():
@@ -221,11 +201,9 @@ def wake(where, static, look):
 
 
 def whole(rows, entities):
-    """The entities as rows, with the outputs that the map gives more than once. Entities that are new come last."""
     out = [list(e.items()) for e in entities]
     for i, (row, e) in enumerate(zip(rows, entities)):
         many = {k for k, n in Counter(k for k, _ in row).items() if n > 1}
-        # The script sets the exposure, so the map keeps its hands off.
         out[i] = [(k, v) for k, v in out[i] if k not in many] + [(k, v) for k, v in row if k in many and (v == e[k] or "tonemap" not in v)]
     return out
 
@@ -278,7 +256,6 @@ def make(name, fast=False):
     layers[0] = np.append(layers[0], lights.sun(towards, lights.color(text((*look.sun, look.level))), look.spread))
     say(f"{sum(map(len, layers.values()))} lights in {len(layers)} styles")
 
-    # The disk itself is the sun above, so the sky gives its light without it.
     sky = lights.sky(lambda d: np.minimum(heaven.paint(d, **paint | {"stars": 0}), 1.0) * look.air)
     quality = dict(samples=100, shadows=8, bounces=2) if fast else dict(samples=576, shadows=32, bounces=4)
     tool, out = program(), {}
@@ -286,7 +263,6 @@ def make(name, fast=False):
     for style, own in layers.items():
         source = WORK / f"{name}.scene"
         if style:
-            # A lamp that blinks lights little, so a rougher bake does.
             source = WORK / "style.lights"
             scene.write(source, {"lights": own, "sky": np.zeros(sky.shape, "<f4"), "dark": np.ones(1, "<i4"), "set": np.array([196, 16, 2], "<i4")})
             bake(tool, WORK / f"{name}.scene", WORK / "out.light", source)
@@ -303,7 +279,6 @@ def make(name, fast=False):
     ambient = sky[[0, 1, 2, 3, 4]].mean((0, 1, 2))
     games = world.store(out, lights.world(bsp, layers, ambient))
     weather.stain(bsp)
-    # Props faded out in plain sight. One that fades at nothing is hidden on purpose.
     near = static["fade"][:, 1] > HIDDEN
     static["flags"][near] &= 0xFE
     static["fade"][near] = 0
@@ -319,7 +294,6 @@ def make(name, fast=False):
 
 
 def shots(name, cams):
-    """What cameras see in a baked map: linear colour and distance per pixel."""
     scene.write(WORK / "cams", {"cams": np.array(cams, scene.CAMERA)})
     subprocess.run(["nice", program(), WORK / f"{name}.scene", WORK / "shots", WORK / f"{name}.light", WORK / "cams", WORK / f"{name}.sky"], check=True, stdout=subprocess.DEVNULL)
     all_, at, out = np.fromfile(WORK / "shots", "<f4").reshape(-1, 4), 0, []
@@ -330,8 +304,15 @@ def shots(name, cams):
     return out
 
 
+ABOUT = """Relights the stock maps: python3 -m tools.light [map ...] [--fast]
+
+Each map gets the lights of its row in LOOKS, a painted sky, and light baked by tools/vrad. The result is run/maps/dm_<name>.bsp,
+which the build takes in place of the stock map and gives its own name.
+Needs g++ and embree 4. One bake takes well under a gigabyte."""
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=ABOUT, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("maps", nargs="*", default=list(LOOKS), help="names without dm_")
     p.add_argument("--fast", action="store_true", help="a rough bake for looking only, no map written")
     args = p.parse_args()

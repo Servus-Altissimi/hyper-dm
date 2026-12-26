@@ -1,4 +1,3 @@
-// Written by python3 -m tools.puddles.
 ::HyperPuddles <- {
 	lockdown = [
 		[Vector(-3521, 5527, 0), 95, 88, -45],

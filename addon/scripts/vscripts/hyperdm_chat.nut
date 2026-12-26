@@ -8,27 +8,21 @@
 		rebels = [ "male_01", "male_02", "male_03", "male_04", "male_05", "male_06", "male_07", "male_08", "male_09",
 		           "female_01", "female_02", "female_03", "female_04", "female_06", "female_07" ]
 	},
-	// As in hyperdm_mapcycle.txt. Players see the place, without hyper_ and the version.
 	Maps = [ "hyper_lockdown6", "hyper_overwatch6", "hyper_powerhouse6", "hyper_resistance6", "hyper_runoff6", "hyper_steamlab6", "hyper_underpass6" ],
 	VoteRatio = 0.5,
 	VoteTime = 20.0,
 	VoteChoices = 4,
-	// Seconds into a map before the one map vote it gets.
 	MapWait = 120.0,
-	// The share of the other players that has to say yes, and the fewest who may decide.
 	KickRatio = 0.6,
 	KickLeast = 2,
-	// Seconds between two votekicks by one player, and the minutes a kicked one stays out.
 	KickWait = 120.0,
 	KickBan = 15,
 	VoteChannel = 2,
 	VoteY = 0.25,
 	FpsMax = 300,
 	GreetAfter = 8.0,
-	// Seconds between two switches by one player, and how many more players the other team may get by one.
 	TeamWait = 10.0,
 	TeamLead = 2,
-	// Chat colours, the last one the game's own.
 	Accent = "\x07" + "40D0C0",
 	Plain = "\x01",
 	Help = [
@@ -84,7 +78,6 @@ function HyperChat::Precache() {
 		PrecacheModel(ModelPath(name));
 }
 
-// One file per Steam account, so that a choice outlives the map.
 function HyperChat::SaveFile(p, kind) {
 	local parts = split(NetProps.GetPropString(p, "m_szNetworkIDString"), ":]");
 	return parts.len() == 3 ? "hyperdm_" + kind + "_" + parts[2] + ".txt" : null;
@@ -97,7 +90,6 @@ function HyperChat::LoadFov(p) {
 		Fov[p.entindex()] <- saved.tointeger();
 }
 
-// The game draws no more than FovWide from the default field; past that it only pushes the gun aside. The zoom field goes further.
 function HyperChat::ApplyFov(p) {
 	local id = p.entindex();
 	local normal = NetProps.GetPropInt(p, "m_iDefaultFOV");
@@ -110,7 +102,6 @@ function HyperChat::ApplyFov(p) {
 	local wide = fov > FovWide;
 	if (normal != (wide ? FovWide : fov))
 		NetProps.SetPropInt(p, "m_iDefaultFOV", wide ? FovWide : fov);
-	// Zero is unzoomed; any other value is a scope in use.
 	local zoom = NetProps.GetPropInt(p, "m_iFOV");
 	if (wide && zoom == 0)
 		NetProps.SetPropInt(p, "m_iFOV", fov);
@@ -158,7 +149,6 @@ function HyperChat::Command(p, text) {
 		if (p.IsAlive())
 			::HyperDraw.Ask(p, cmd);
 	}
-	// A slash may be meant for something else.
 	else if (text[0] == '!')
 		Tell(p, "Unknown command. " + Accent + "!help" + Plain + " lists them.");
 }
@@ -206,7 +196,6 @@ function HyperChat::SwitchTeam(p, words) {
 	Join(p, to);
 }
 
-// The game's own command does the rest: the look, the respawn and the score.
 function HyperChat::Join(p, team) {
 	if (Client == null || !Client.IsValid())
 		Client = SpawnEntityFromTable("point_clientcommand", {});
@@ -228,7 +217,6 @@ function HyperChat::SetFov(p, words) {
 	local file = SaveFile(p, "fov");
 	if (file != null)
 		StringToFile(file, fov.tostring());
-	// A change among the wide ones has to replace the old value.
 	NetProps.SetPropInt(p, "m_iFOV", 0);
 	ApplyFov(p);
 	Tell(p, "FOV set to " + fov + ".");
@@ -253,7 +241,6 @@ function HyperChat::LoadHud(p) {
 		::HyperDials.Shape[p.entindex()] <- saved;
 }
 
-// The game tells a server neither whether a player takes downloads nor the shape of their screen, so everyone hears of both, once.
 function HyperChat::Greet(p) {
 	local file = SaveFile(p, "met");
 	if (file == null || FileToString(file) != null)
@@ -362,7 +349,6 @@ function HyperChat::StartMapVote() {
 function HyperChat::FindHumans(text) {
 	local list = [];
 	foreach (p in Humans()) {
-		// Without a number, which comes with the first spawn, there is nobody to kick.
 		if (::HyperDM.Userid(p) < 0)
 			continue;
 		local name = ::HyperDM.Name(p).tolower();
@@ -417,7 +403,6 @@ function HyperChat::VoteKick(p, words) {
 			return;
 		}
 		TellAll(name + " was kicked.");
-		// On a LAN server every account can look the same, so a ban could shut out everyone.
 		if (!Convars.GetBool("sv_lan"))
 			SendToServerConsole("banid " + KickBan + " " + userid);
 		SendToServerConsole("kickid " + userid + " Voted off");
@@ -502,7 +487,6 @@ function HyperChat::OnGameEvent_player_spawn(params) {
 		LoadFov(p);
 		LoadHud(p);
 		CheckFps(p);
-		// By then the welcome page is closed.
 		EntFireByHandle(p, "RunScriptCode", "::HyperChat.Greet(self)", GreetAfter, null, null);
 	}
 }

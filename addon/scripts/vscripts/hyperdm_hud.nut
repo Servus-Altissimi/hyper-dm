@@ -1,16 +1,12 @@
-// The score and the clock at the top, and marks around the crosshair: hits and kills, and where damage came from.
 ::HyperHud <- {
 	Id = "hud",
 	Every = 1.0,
-	// The clock sits between the two scores. Channels 0, 4 and 5 are only used here.
 	Clock = { channel = 0, x = -1.0, color = "225 215 195" },
 	Scores = [ { team = HyperTeam.COMBINE, channel = 4, x = 0.435, color = "90 200 255" }, { team = HyperTeam.REBELS, channel = 5, x = 0.545, color = "255 120 50" } ],
 	TextY = 0.02,
 
 	Material = "hyperdm/screen3/see_",
-	// As long as the animations in tools/hud.py last.
 	Hold = { hit = 0.24, hit_head = 0.31, kill = 0.49 },
-	// A lesser mark waits this long for a greater one.
 	Reign = 0.2,
 	Rank = { hit = 0, hit_head = 1, kill = 2 },
 	ArcHold = 0.8,
@@ -87,7 +83,6 @@ function HyperHud::Arc(p, from) {
 }
 
 function HyperHud::Show(p, s) {
-	// The title has the overlay now.
 	if (::HyperWin.Winner != null)
 		return;
 	local name = "";
@@ -109,7 +104,6 @@ function HyperHud::Tick(now) {
 		}
 		if (s.mark != "" && now >= s.markAt + Hold[s.mark])
 			s.mark = "";
-		// A mark would play again if its arc went first.
 		if (s.mark == "" && now >= s.sideTill + ArcFade)
 			s.side = "";
 		Show(s.p, s);

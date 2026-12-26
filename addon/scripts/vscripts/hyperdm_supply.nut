@@ -2,7 +2,6 @@ const SURF_ANYSKY = 6;
 
 ::HyperSupply <- {
 	Id = "supply",
-	// Seconds to the first drop, and from one drop to the next.
 	First = [ 90.0, 150.0 ],
 	Every = [ 180.0, 270.0 ],
 	Warn = 8.0,
@@ -22,9 +21,7 @@ const SURF_ANYSKY = 6;
 	Pitch = 70,
 	SkyFar = 8000.0,
 	LowRoof = 250.0,
-	// Without open sky it takes one of this many highest roofs.
 	Pick = 6,
-	// Unpacks this long after the planned impact if the canister never reports it.
 	Late = 3.0,
 	Linger = 60.0,
 	MaxFloors = 40,
@@ -60,7 +57,6 @@ function HyperSupply::Trace(start, end) {
 	return t;
 }
 
-// The clearest way down to a spot, as the canister flies it: { yaw, reach, sky }.
 function HyperSupply::Way(at) {
 	local best = null;
 	for (local yaw = 0; yaw < 360; yaw += 30) {
@@ -80,7 +76,6 @@ function HyperSupply::Roomy(at) {
 	return true;
 }
 
-// The floor under everything the map hands out, where there is room around it.
 function HyperSupply::Floors() {
 	local floors = [];
 	foreach (cls in [ "weapon_*", "item_*", "info_player_*" ]) {
@@ -96,11 +91,9 @@ function HyperSupply::Floors() {
 	return floors;
 }
 
-// Under the open sky where a map has it. Elsewhere the canister comes through the highest roof there is.
 function HyperSupply::Landing() {
 	local spots = [];
 	local floors = Floors();
-	// A big map has far more than are needed, and each takes a dozen traces.
 	while (floors.len() > MaxFloors)
 		floors.remove(RandomInt(0, floors.len() - 1));
 	foreach (floor in floors) {

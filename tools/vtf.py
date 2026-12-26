@@ -14,7 +14,6 @@ def mip_size(fmt, w, h):
 
 
 def shrink(path, limit):
-    """Drops the largest mips until neither side is over limit. Mips are stored smallest first, so the tail goes."""
     data = bytearray(path.read_bytes())
     w, h = struct.unpack_from("<HH", data, 16)
     frames, fmt, mips = struct.unpack_from("<H", data, 24)[0], struct.unpack_from("<i", data, 52)[0], data[56]
@@ -37,7 +36,6 @@ def blocks(image):
 
 
 def dxt_color(rgb):
-    """DXT1 colour blocks: endpoints on the block's main axis, nearest of four steps."""
     mean = rgb.mean(1, keepdims=True)
     offset = rgb - mean
     axis = np.linalg.eigh(np.einsum("nij,nik->njk", offset, offset))[1][:, :, 2]
@@ -69,7 +67,6 @@ CHANNELS = {0: [0, 1, 2, 3], 1: [3, 2, 1, 0], 2: [0, 1, 2], 3: [2, 1, 0], 11: [1
 
 
 def compress(path):
-    """Turns an uncompressed texture into DXT1, or DXT5 when its alpha varies."""
     data = path.read_bytes()
     fmt = struct.unpack_from("<i", data, 52)[0]
     if fmt not in CHANNELS or struct.unpack_from("<H", data, 24)[0] != 1 or struct.unpack_from("<I", data, 20)[0] & 0x4000:
@@ -94,7 +91,6 @@ def compress(path):
 
 
 def drop_alpha(path):
-    """Turns DXT5 into DXT1 by leaving out the alpha blocks."""
     data = path.read_bytes()
     if struct.unpack_from("<i", data, 52)[0] != 15:
         return
@@ -103,7 +99,6 @@ def drop_alpha(path):
     start = len(data) - sum(mip_size(15, max(1, w >> i), max(1, h >> i)) for i in range(mips)) * frames
     color = np.frombuffer(data, np.uint8, offset=start).reshape(-1, 16)[:, 8:].copy()
     ends, bits = color[:, :4].copy().view("<u2"), color[:, 4:].copy().view("<u4")[:, 0]
-    # DXT1 reads blocks whose first colour is not the larger one as three colours plus black.
     swap = ends[:, 0] < ends[:, 1]
     ends[swap] = ends[swap][:, ::-1]
     bits[swap] ^= 0x55555555
@@ -114,10 +109,6 @@ def drop_alpha(path):
 
 
 def write(path, image, fade=1.0, mips=True):
-    """Saves a uint8 image, grey (h, w), RGB (h, w, 3) or RGBA (h, w, 4), as a tiling VTF 7.2 with mips.
-
-    Each mip keeps fade times the contrast of the one above it, around mid grey.
-    """
     fmt = I8 if image.ndim == 2 else BGRA8888 if image.shape[2] == 4 else BGR888
     levels = [image]
     while mips and max(levels[-1].shape[:2]) > 1:
@@ -132,7 +123,6 @@ def write(path, image, fade=1.0, mips=True):
 
 
 def clamp(path):
-    """Stops a texture from repeating past its edges and from being shrunk."""
     data = bytearray(path.read_bytes())
     struct.pack_into("<I", data, 20, struct.unpack_from("<I", data, 20)[0] | 0x30C)
     path.write_bytes(data)

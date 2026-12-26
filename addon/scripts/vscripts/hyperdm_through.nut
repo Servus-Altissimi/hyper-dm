@@ -1,7 +1,5 @@
-// The game's own bullets end at the wall behind a portal, so a gun aimed into one fires again out of the other side.
 ::HyperThrough <- {
 	Id = "through",
-	// Damage as in the weapon scripts, half the cone in tangents, and what comes out for one round.
 	Guns = {
 		weapon_pistol = { damage = 16.0, cone = 0.02, pellets = 1 },
 		weapon_smg1 = { damage = 11.0, cone = 0.0437, pellets = 1 },

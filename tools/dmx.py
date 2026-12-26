@@ -5,7 +5,6 @@ FIXED = {INT: "i", FLOAT: "f", 7: "i", 8: "4B", 9: "2f", 10: "3f", 11: "4f", 12:
 
 
 def parse(path):
-    """Elements of a binary DMX 2 particle file, as dicts with type, name and attrs."""
     data = path.read_bytes()
     at = data.index(b"\n\0") + 2
     assert b"encoding binary 2 " in data[:at], f"{path.name} is not binary DMX 2"
@@ -54,7 +53,6 @@ def parse(path):
 
 
 def rename(path, name):
-    """Gives every element of a type and name the name that name(type, name) returns. Nothing in the file counts bytes, so only the names move."""
     data = path.read_bytes()
     at = data.index(b"\n\0") + 2
     end = lambda at: data.index(b"\0", at)
@@ -91,7 +89,6 @@ def kind(value):
 
 
 def write(path, elements):
-    """The reverse of parse, for numbers, text, colours (4 whole numbers) and vectors (3). A list holds elements, by index, and so does the attribute "child"."""
     names = list(dict.fromkeys(name for e in elements for name in (e["type"], *e["attrs"])))
     text = lambda s: s.encode("latin1") + b"\0"
     out = [b"<!-- dmx encoding binary 2 format pcf 1 -->\n\0", struct.pack("<H", len(names)), *map(text, names), struct.pack("<i", len(elements))]

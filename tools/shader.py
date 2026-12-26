@@ -21,7 +21,6 @@ MATERIAL = '''"screenspace_general"
 	"$ignorez" "1"
 %s}
 '''
-# Asks the game for a copy of the frame as it is when this is drawn.
 FRESH = '''	"$copyalpha" "1"
 	"$fresh" "32768"
 	"Proxies"
@@ -30,13 +29,11 @@ FRESH = '''	"$copyalpha" "1"
 		"CurrentTime" { "resultVar" "$c0_w" }
 	}
 '''
-# In the order of the registers in art/shaders/post.hlsl.
 POST = {"sharpness": 0.15, "vignette": 0.14, "grain": 0.012, "time": 0}
 UNPACKED = 1 << 31
 
 
 def compiler(folder):
-    """Wine's own shader compiler behind a small program."""
     out = folder / "compile"
     subprocess.run(["winegcc", "-m64", "-o", out, COMPILER], check=True)
     return out.with_suffix(".exe")
@@ -52,7 +49,6 @@ def compile(tool, source):
 
 
 def wrap(code):
-    """One pixel shader as the game's file of one combination, not packed."""
     block = struct.pack("<II", 0, len(code)) + code
     start = 28 + 16 + 4
     head = struct.pack("<iiiIIII", 6, 1, 1, 0, 0, 2, 0)
@@ -79,6 +75,5 @@ def build(pack):
             (folder / path.name).write_bytes(path.read_bytes())
         for path in sorted(ART.glob("*.hlsl")):
             (out / f"hyperdm_{path.stem}_ps20b.vcs").write_bytes(wrap(compile(tool, folder / path.name)))
-    # Takes the place of the plain picture in addon/materials that everyone else downloads.
     (pack / "materials/hyperdm/screen2").mkdir(parents=True, exist_ok=True)
     (pack / "materials/hyperdm/screen2/picture.vmt").write_text(post())
