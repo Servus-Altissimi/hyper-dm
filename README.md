@@ -1,83 +1,132 @@
-# Hyper Deathmatch
+<p align="center"><img src="art/logo/readme_logo.svg" alt="Hyper Lyfe Deathmatch" width="720"></p>
+<p align="center"><a href="https://hyperlyfe.hs.vc"><img src="https://img.shields.io/badge/Hyper%20Lyfe-Website-1b2838?style=for-the-badge" alt="The Hyper Lyfe website"></a></p>
 
-Server-side VScript (Squirrel) mods for Half-Life 2: Deathmatch. Players join with a stock client. This branch, `hyper`, is an over-the-top Team Deathmatch built on `enhanced` (HL2DM run the way its players keep asking for: labelled bots, spawn protection, hitsounds, a death recap, chat commands). `docs/design.md` has the research and the design behind both.
+# Hyper Lyfe Deathmatch
 
-## Hyper
+Hyper Lyfe Deathmatch is a Half-Life 2: Deathmatch overhaul written in VScript.
+It runs entirely on the server, so anyone can join with the stock game.
 
-| feature | what it does | knobs (`hyperdm_<feature>.nut`) |
+Two teams of six fight over the guns on the map. A gun that is taken does not
+come back, and whoever dies drops what they carried, so weapons travel around
+until a headcrab canister crashes in with new ones. The first canister
+of a match brings one great gun, and everyone sees who has it through the walls.
+
+The gravity gun is for everything: shove players, launch yourself off a wall,
+or throw the last body at the next one. A match is won at 100 points, and it
+ends with a look at the whole map from outside, starting at the worst pile of
+bodies.
+
+| great gun | fire | alt fire |
 |---|---|---|
-| matter | The materializer, one of the great guns. Its first trigger is a ray, see statue. Hold the second and sweep to lay matter: a beam finds a surface within 512 units and an untextured low polygon ribbon, 112 wide, blue for Combine and orange for Rebels, follows your crosshair at that distance. Stand on your own ribbon and it becomes a surf ramp: the edge stays 128 units ahead of you, goes as steep as you look (at most 30 degrees up and 40 down), and bends down under a ceiling. Everyone has 44 pieces in the world; when they run low the oldest ribbon melts, and while surfing the oldest pieces move to the front. A piece has 15 health, one pistol round or two SMG rounds, and lasts 7 s: it comes out bright, settles, goes dark and shatters, so a ribbon vanishes from its tail; break one and any part no longer joined to the ground falls. | `BuildRange`, `Step`, `Flow`, `ExtrudeDist`, `UpSlope`, `Pool`, `Health`, `Life`, `Burnt`, `Chance`; the shapes and colours are in `tools/matter.py` |
-| grav | The gravity gun shoves enemies (650 force, 10 damage), launches you off any surface you punt within 128 units, draws props and bodies in from 700 units, and takes a body that lies near the crosshair; matter is out of its reach | `PuntForce`, `PuntDamage`, `JumpForce`, `JumpCooldown`, `BodyGap` |
-| gluon | Half-Life's gluon gun: 32 damage ten times a second along the beam, splash around the end, and its kills burst. It holds 10 seconds of fire and refills when it rests; run it dry and it lights again on the next press | `Damage`, `Splash`, `Range`, `Drain`, `Refill` |
-| statue | The ray of the materializer, a gluon beam in the colour of matter with four fifths of its damage. Whoever it kills becomes a statue of flat facets, one shape for each build of body, which stands until someone breaks it: 40 health, four SMG rounds. The ray leaves a statue it made whole until the trigger is let go, and a gravity gun can take one along | `Ray`, `Health`, `Max`; the shapes and the pose are in `tools/statue.py` |
-| prize | One great gun to a match, the tau cannon, gluon gun, materializer or portal gun, and the first canister brings it. It spins with an outline everyone sees through walls, gold for the tau, teal for the gluon, green for the materializer and white for the portal gun; whoever picks one up gets glowing eyes and that outline, except for the portal gun, which bots leave alone; it stays where they die. Left alone for a minute it goes back to where the canister landed. All four use the one spare weapon every stock client has a menu slot for, beside the SMG; for everyone else that slot is the AK47. Bots use them too | `Kinds`, `Stay`, `BotAim`, `BotRange` |
-| tau | Half-Life's tau cannon. Fire: 45 damage five times a second. Alt fire: hold up to 1.5 seconds for up to 350, which kicks you back and goes through walls. It bounces off surfaces hit at a slant | `ShotDamage`, `ChargeDamage`, `ChargeTime`, `Kick`, `Cells`, `Refill` |
-| portal | The portal gun: fire opens the blue portal, alt fire the orange one, reload closes both. Every gun shoots through them. It fits itself to walls, floors and ceilings, and everyone can use the pair: players, props, bodies, grenades, rockets, bolts and energy balls keep their speed through it. A player who is hit by the shot itself comes out of the other colour's portal, or out of the only one, or at one of their spawn points when none is open. The pair stays open when its owner dies, and whoever takes the gun next takes it over. You see through a portal from any angle, with nothing to install but the pack: the game has one spare camera picture, so the portal a player looks at gets it and the others are black, and the camera zooms in on what the viewer can see. A new portal opens at up to 1.7 times its size for half a second, so that one under an enemy catches them; on a wall only as far as there is room | `Swells`, `SwellFor`, `Settle`, `FireDelay`, `Bump`, `LeastUp`, `Most`, `Fovs`, `WatchEvery` |
-| ak | The AK47 of the Half-Life 2 beta, an ordinary gun from the canister: 30 rounds, twelve a second, 34 damage, and one shot to the head kills, tight on the first shots and loose when you hold it. It drops, is picked up and reloads like the game's own guns, and takes AR2 ammo. One on the ground is never used up as ammo by someone who already has one | `Every`, `Damage`, `Head`, `Tight`, `Bloom`, `Loose`, `Punch` |
-| dash | Tap left or right twice, quickly, for a side dash, as in Hyper Dead 4 Lyfe: untouchable for 0.2 s, a trail of fading afterimages, then half a second of slower running | `Tap`, `Speed`, `Boost`, `Lasts`, `Slow`, `Rest`, `GhostMax`, `GhostLife` |
-| motion | Everyone walks at 250 and shift sprints at 370, without ever tiring; air acceleration 30; your own rockets and grenades heal back 75% of their damage and throw you further, for rocket and grenade jumps | `Cvars`, `EndlessSprint`, `SelfHeal`, `SelfKnock` |
-| loot | Nothing on the map comes back: weapons, items and props are there once. Everyone spawns with a gravity gun, crowbar, stunstick and two grenades, and drops all other guns on death, so guns travel around the map. Dropped pistols, SMGs and grenades fade after 30 s, since every life starts with them. Ammo for every gun you hold comes in over time, health at 1 every 2 s. Health and suit stations refill 8 s after their last use | `Kit`, `Tools`, `Starters`, `Refills`, `HealEvery`, `ChargeWait` |
-| supply | A supply drop every 3 to 4.5 minutes, the first one 1.5 to 2.5 minutes in: a headcrab canister crashes in with an RPG, crossbow, AR2, two AK47s, shotgun, 357, health kit and battery, and the first one brings the great gun of the match. It lands under open sky where the map has it, otherwise through one of the highest roofs, and the landed shell has a white outline that everyone sees through walls | `First`, `Every`, `Contents`, `Warn`, `Pick`, `Linger` |
-| dials | Health, armour, clip, reserve and alternate ammunition for everyone, with or without the pack: one see-through model in the second gun slot, made by `tools/dials.py`, whose digits the server turns with pose parameters. The digits turn dark over bright spots. It also carries the team icon, the dot crosshair and the film grain. The game's own counters are hidden, except through a scope. Beside the first three rows of the game's kill feed it puts the faces of killer and victim (`art/faces`); the game writes the names, so the script works out how wide a row is | `HurtAt`, `Every`, `Shapes`, `FeedRows`; `COUNTERS`, `GRAIN` in `tools/dials.py` |
-| sign | The logo, painted on one wall of every map; the paint is made by `tools/sign.py` | `Spots` |
-| hud | Team scores either side of the clock at the top; marks round the crosshair for a hit, a headshot and a kill, and a red arc on the side damage came from; each pops in, settles and fades, and every new hit plays it again. The pack restyles the game's own HUD: health, armour and ammunition without boxes, light on dark ground and dark on bright, a dot crosshair, Poppins, the kill feed, chat and scoreboard | `Clock`, `Scores`, `Hold`, `ArcHold`; `LAYOUT`, `COLORS`, `FONTS` in `tools/hud.py`, shapes in `art/hud` |
-| win | A match ends after 7 minutes or at 100 points with COMBINE WINS, RESISTANCE WINS or DRAW over a view of the whole map from outside, which starts close on the worst pile of bodies and pulls back, to CP Violation for the Combine and Triage at Dawn otherwise; then the scoreboard and the next map of the cycle. `mp_timelimit` is a minute longer than the match | `Spare`, `Goal`, `Lasts`, `Music`, `Pitch`, `Fov`, `Close`, `Stay`, `Pull` |
-| death | The dead see a dark fog in place of the red screen | `FogEnd`, `Dark` |
-| props | Players walk through small junk that lies still; it turns solid when it is lifted, shoved or flying. Broken crates are gone for good, and no prop fades out with distance. Bots throw props and bodies at enemies with their gravity gun | `Small`, `Thin`, `Rolling`, `ThrowEvery`, `ThrowChance`, `ThrowRange`, `ThrowSpeed` |
-| skins | Hatsune Miku and a Half-Life 1 HECU grunt are in the Combine's pool of models, Kasane Teto and Half-Life 1's Gordon in the Resistance's, as players, bodies and pieces; `!model` picks one | `Names`, `Share`; the models come from `tools/skins.py` |
-| sound | Overwatch counts down at 3 minutes and 1 minute, and Half-Life's Hazardous Environments plays in the last 35 s or once a team is within 10 points of winning; a heartbeat at 30 health or less | `Lines`, `Theme`, `Final`, `Close`, `Weak`, `Beat` |
+| tau cannon | five shots a second that bounce off walls | charge up and shoot through walls |
+| gluon gun | a beam that bursts whoever it kills | |
+| materializer | a ray that turns its kills into statues | lay a ribbon of matter and surf on it |
+| portal gun | the blue portal | the orange one |
 
-## Enhanced features (inherited)
+## Features
+- **Movement:** sprint without tiring, dash sideways with a double tap, and
+  jump on your own rockets and grenades.
+- **Portals:** players, bullets, props, bodies, rockets and energy balls go
+  through and keep their speed, and you can see through from any angle.
+- **Bodies:** they stay on the map. Lift one with the gravity gun and it breaks
+  apart on whatever you throw it at.
+- **Stunstick:** hold the second trigger to charge it, let go to lunge.
+- **Bots:** they fill both teams, carry `[BOT]` in their name and leave as
+  people join.
+- **Feedback:** a sound for a hit, a headshot and a kill, damage arcs, and a
+  recap of who killed you and what health they had left.
+- **Chat commands:** `!help`, `!fov`, `!model`, `!rtv`, `!team`, `!votekick`.
+- **Models:** Hatsune Miku and an HECU grunt for the Combine, Kasane Teto and
+  the first Gordon for the Resistance.
 
-| feature | what it does | knobs (`hyperdm_<feature>.nut`) |
-|---|---|---|
-| bots | 6 against 6 Team Deathmatch, filled with bots, and room for 12 against 12 when enough humans join; the bots are named `[BOT] Kleiner` and so on; each human who joins replaces a bot, and when a team is 2 or more ahead a dead bot respawns on the other side. The maps ship without navigation meshes, so the mod brings its own in `addon/maps`; without one bots never leave their spawn. Bots join once a human is on, since an empty server hibernates and drops them, and they join one every 2 s, since many bots joining at once crash the stock server | `Fill`, `Prefix`, `Names`, `Difficulty`, `WaitForHumans`, `RampEvery` |
-| spawn | The dead come back after 7 s; 2 s of spawn protection (translucent, ended early by firing); humans spawn at the team spawn point farthest from enemies and out of their sight | `Wait`, `Guard`, `GuardAlpha`, `Safe`, `SafeBots`, `SeenPenalty`, `Margin` |
-| feedback | a sound for a hit, a headshot and a kill for the attacker, made by `tools/sound.py`; a death recap: the killer and the health they had left | `HitSound`, `KillSound`, `HitGap`, `Recap` |
-| chat | `!help`, `!fov 75 to 110` and `!hud 16:10` for a screen that is not 16:9 (both remembered per Steam account), `!model <name>`, `!model list`, `!rtv` for the one map vote a map gets, from two minutes in, `!team` to switch sides, and `!votekick <name>`, both voted by chatting a number; `!tau`, `!gluon`, `!matter`, `!portal` and `!ak` put that gun in your hand if you have it, for a game without the pack, which shows them under other names and slots; `!bug` writes to the server log what stands around a player who sees something missing; an `fps_max` warning | `FovMin`, `FovMax`, `Maps`, `VoteRatio`, `MapWait`, `KickRatio`, `KickWait`, `KickBan`, `VoteTime`, `FpsMax` |
-| clarity | one outer line around the parts of a teammate that something hides, in the team's colour and fading to red as they lose health; nothing on a teammate in plain view or on enemies | `Outlines`, `TeamShades`, `HurtShade`; `SKINS`, `BANDS`, `ERASERS` in `tools/outline.py` |
-| fx | MMod explosions, trails and a moving light on every rocket, grenade, combine ball and bolt; muzzle light on every gun | `Projectiles`, `Muzzles`, `BlastBright`, `MaxLights` |
-| gore | blood sprays on the wall and floor behind a hit, a growing pool under the dead, a trail behind anyone under 40 health; a heavy blast bursts the body into bones and organs | `Overkill`, `Explosive`, `Gibs`, `MaxGibs`, `KillSprays`, `DripUnder` |
-| corpse | Bodies stay (up to 150). The gravity gun lifts them, limp, and throws them, and a thrown body splits into head, torso, arms and legs on impact, which fade after 10 s. The server only has one unseen box for each body; clients do the rest | `MaxBodies`, `ThrownSpeed`, `ImpactChange`; `FADE`, `JOINTS` in `tools/corpse.py` |
-| stick | Hold the second trigger with the stunstick to charge it, which makes it hum and glow from dull blue to white, and let go to lunge into one heavy electric swing, 40 to 120 damage and a throw; fully charged it jumps to up to three enemies near the one it hits | `ChargeTime`, `Damage`, `Reach`, `Push`, `Lunge`, `Glow`, `Size`, `JumpReach`, `JumpDamage`, `Jumps`, `Rest` |
-| balance | the stunstick deals 10 extra damage per hit: it hits for 40 and swings half as fast as the crowbar (25), so this brings its kill time in line; rockets fly straight at 900 units a second to where you aimed, and the launcher fires one every 0.7 s without waiting for the last to land; every gun is ready 0.25 s after you draw it; the pistol deals 16 and the SMG 11 | `Bonus`, `RocketSpeed`, `RocketEvery`, `DrawTime`; `addon/scripts/weapon_*.txt` |
+[`docs/features.md`](docs/features.md) describes every feature and its knobs.
 
-Server owners can override any knob without editing the mod: put a `scripts/vscripts/hyperdm_local.nut` in any `custom/` folder, for example `::HyperBots.Fill = 16;`. It loads after the features and before they start.
+## Layout
+```
+addon/               what the server loads: scripts, settings, navigation meshes, sounds
+  scripts/vscripts/  the mod, one file per feature
+art/                 sources of the logo, HUD, kill feed and shaders
+client/              settings for your own game
+host/                a Docker server and the website
+tools/               build, run, test and asset generation (python3 -m tools)
+tests/               unit suites, a mock of the game API and checks for a live server
+```
+
+`mapspawn.nut` loads `hyperdm.nut`, the core: the tick, player helpers and the
+feature registry. Every feature registers itself with `::HyperDM.Register`.
+
+## Requirements
+- a Half-Life 2: Deathmatch dedicated server
+- Python 3, numpy, scipy, Pillow and fontTools
+- `sq`, the Squirrel 3.1 interpreter, for the tests
+- for the graphics pack only: Wine, `rsvg-convert`, `potrace`, and g++ with
+  Embree 4 to relight the maps
 
 ## Server
-
 ```
-python3 -m tools run                         install the mod and start srcds on the LAN address, port 27015, restarting after crashes
-python3 -m tools run --map hyper_overwatch6 --port 27016 --players 12 --dev
-python3 -m tools send "changelevel hyper_runoff6"   a console command over RCON (--port for another server)
-python3 -m tools smoke --port 27050           run tests/game/*.nut on a live server and print the results
-python3 -m tools crashtest [--stock]          kill a bot every 5 s until the server crashes, 5 runs, on port 27030
-python3 -m tools soak [--stock] [--minutes 10] [--bots 8]   let bots fight and count crashes and kills
-python3 -m tools install | uninstall
-python3 -m tools pack                        build the graphics pack into run/pack (needs the sources under run/mmod and stigma3d)
-python3 -m tools client                      install the pack and its settings into your own game
-python3 -m tools test                        compile every script and run the unit suite
+steamcmd +force_install_dir ~/servers/hl2dm +login anonymous +app_update 232370 validate +quit
+python3 -m tools run              install the mod and start the server on port 27015
+python3 -m tools send "status"    a console command over RCON
+python3 -m tools install          only copy the mod into the server
+python3 -m tools uninstall
 ```
 
-`HL2DM` is the dedicated server's folder (app 232370), `~/servers/hl2dm` unless set. Install it with `steamcmd +force_install_dir ~/servers/hl2dm +login anonymous +app_update 232370 validate +quit`. `addon/cfg/hyperdm_server.cfg` holds the server settings, `hyperdm_match.cfg` the ones the engine resets, which run at every map start, `hyperdm_mapcycle.txt` the map cycle; the RCON password is generated into `run/rcon_password`.
+`HL2DM` is the server's folder, `~/servers/hl2dm` unless set. The settings are in
+`addon/cfg/hyperdm_server.cfg` and `hyperdm_match.cfg`, the maps in
+`hyperdm_mapcycle.txt`. The RCON password is generated into `run/rcon_password`.
+
+To change a knob without editing the mod, put `scripts/vscripts/hyperdm_local.nut`
+in any folder under `custom/`:
+
+```
+::HyperBots.Fill = 16;
+```
+
+It loads after the features and before they start.
 
 ## Graphics pack
+`python3 -m tools pack` builds the new guns, particles, HUD and relit maps into
+`run/pack`. It takes them from the mods listed under Credits, which are not in
+this repository; `tools/pack.py` has the folders it looks in at the top.
+Without the pack the mod works, with the guns the game ships.
 
-`run/pack` (under 70 MB) holds the assets. `install` puts it on the server and splits what a stock client needs of it: files over 100 kB download once, and the hundreds of small ones go inside every map (`tools/bundle.py`), since the game fetches files one after another; `client` puts all of it, including the gun models and sharper world materials, in one folder of your own game: `hl2mp/custom/hyperdm_fx`. Delete that folder to undo it. `HL2DM_CLIENT` is the game's folder if it is not Steam's default. The colours are a correction table that everyone downloads (`GRADES` and `finish` in `tools/assets.py`). The pack adds sharpening and grain with pixel shaders from `art/shaders`, which `tools/shader.py` builds with Wine's own compiler.
+`python3 -m tools client` installs the pack into your own game, in
+`hl2mp/custom/hyperdm_fx`. Delete that folder to undo it.
 
-The game never downloads shaders, so a material that needs one must stay out of `pack.needs()`: without its shader it covers the screen in white. Where the pack uses one, `addon/materials` has a plain version under the same name. A player whose copy of a map differs is refused, so a change to a small file or to a map needs a new number in that map's name, in `hyperdm_mapcycle.txt` and `HyperChat.Maps`. They keep the first copy of a loose file, so a changed one needs a new name. `python3 -m tools public` refuses both otherwise.
+Two things to know when you change it:
+- The game never downloads shaders. A material that needs one covers the screen
+  in white for a stock client, so it has to stay out of `pack.needs()`.
+- Players keep the first copy of a file they download. A changed file needs a
+  new name, and a changed map a new number in `hyperdm_mapcycle.txt` and
+  `HyperChat.Maps`. `python3 -m tools public` refuses to build otherwise.
 
-`host/publish.sh` puts a new version online: it builds `run/public`, sends the downloads to the web server and the mod to the phone that hosts the game. It takes effect at the next map, or at once with `host/publish.sh restart`.
-
-Assets: Half-Life 2: MMod 1.3 (guns, particles), Usable Gluon Annabelle Alyxgun in MMod from ModDB, with MMod Classic's gluon gun by silent- (gluon gun), Aperture Science Handheld Portal Device, Portal 2 version, Workshop 1493389032 (portal gun, its sounds), Improved HL2 Beta Weapons, Workshop 3044279242 (AK47, its sounds), Kasane Teto, Workshop 1546962892, and Hatsune Miku V3, Workshop 1529164892 (players), RTB:R Weapons Pack, Workshop 3312364843 (tau cannon), Workshop 3833100610 (foliage), Blood Pools Redux, Realistic Blood and GibSplat 2 (blood and organs); projectile light values from Workshop 3482548602.
+## Tests
+```
+python3 -m tools test                  compile every script and run the unit suites
+python3 -m tools smoke --port 27050    run tests/game on a live server
+python3 -m tools soak --minutes 10     let bots fight and count crashes and kills
+```
 
 ## Known engine limits
+- The game's own bots crash the server now and then, mostly when many join at
+  once. The mod adds one every two seconds, and `tools run` restarts the server.
+- An empty server hibernates and drops its bots. They return when someone joins.
+- The `sk_plr_dmg_*` cvars do nothing. Gun damage comes from
+  `addon/scripts/weapon_*.txt`, which only the server needs.
 
-- HL2DM's own bots crash the server now and then (`Behavior<CHL2MPBot>::Update`), on deaths and when bots are added or kicked; the stock server does it too. With 8 bots joining Team Deathmatch at once the stock server crashed every 8 to 9 seconds; the ramp brings that down to a few crashes at fill time. `tools run` restarts the server within seconds.
-- `sv_infinite_aux_power` is a cheat cvar, so it cannot be set on a normal server.
-- The `sk_plr_dmg_*` cvars do nothing; gun damage comes from `scripts/weapon_*.txt`, which only the server needs.
-- An empty server hibernates and drops its bots; they return when someone joins.
-
-## Code
-
-`addon/scripts/vscripts/mapspawn.nut` loads `hyperdm.nut`, the core: the tick, player helpers, HUD text and the feature registry. Each feature is one file with its knobs at the top and registers itself with `::HyperDM.Register`. Tests: `tests/test_enhanced.nut` against the mock in `tests/mock.nut`, and `tests/game/hyperdm_smoke.nut` on a live server.
+## Credits
+| what | who |
+|---|---|
+| Guns, particles | Half-Life 2: MMod, by Gunship Mark II, Fooltaurus and the HL2MMod team |
+| Teto | model by arue, port by dewobedil |
+| Miku | model by どっと, port by dewobedil, fixes by 8sianDude and SilverToaster |
+| Tau cannon | Raising the Bar: Redux, by Val, Silent and Kris |
+| Gluon gun | MMod Classic by silent-, texture by Ghost623671, off sound by KrIsCrEeP |
+| Portal gun | Aperture Science Handheld Portal Device, Portal 2 version, by Brandonbine |
+| AK47 | Improved HL2 Beta Weapons, by Deadly///Bullet.357UA |
+| Organs | GibSplat 2, by Rama and GalaxyHighMarshal |
+| Blood | Blood Pools Redux, Realistic Blood |
+| Leaves | Improved Deciduous Textures, by Nuxandar |
+| Projectile light | Dynamic Light (Projectiles), by Hds46 |
+| Font | Poppins, by the Poppins Project Authors, under the OFL in `client/resource` |
+| Everything else | Half-Life 2 and Half-Life, by Valve |
